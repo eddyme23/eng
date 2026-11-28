@@ -16,6 +16,12 @@ it does not remove copies you have downloaded or placed on the clipboard.
 
 ## Install on an existing or freshly installed ENG VPS
 
+Fresh installation ends with `Install the standalone web panel on this VPS?
+[y/N]:`. Enter `y` to set up its administrator login and print its HTTPS link.
+Enter `n` or press Enter to skip. Panel setup failure does not undo the completed
+VPN installation; you can retry separately. Central management is not enabled
+by this prompt.
+
 Use Debian 12 with ENG already installed and a working Let's Encrypt certificate
 for its primary domain. The default URL uses that existing domain on **TCP 8445**.
 The hostname must resolve directly to the VPS (DNS-only); a standard Cloudflare
