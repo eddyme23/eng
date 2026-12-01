@@ -4,6 +4,47 @@ This is an opt-in integration, not a default fresh-install feature. It has been
 activated by the operator on one ENG test VPS; broader rollout and reboot testing
 remain pending. FastDNS is excluded. BHTTP v2 and VayDNS testing are unchanged.
 
+## Fresh-install choice
+
+After the mandatory VPN services pass validation, the installer asks:
+
+```
+Install Slipstream alongside SlowDNS? [y/N]:
+```
+
+Blank, No or EOF skips without preparing a Slipstream identity or changing
+SlowDNS. Yes asks for a distinct tunnel domain (default `slip-PRIMARY_DOMAIN`);
+enter `0` to skip at that point. Invalid/overlapping names are rejected.
+
+If selected, `slipstream-install.sh` verifies and uses the bundled Linux amd64
+binaries, prepares/preserves a separate TLS identity, and performs the same
+backed-up dispatcher migration below. No Rust/C/Go compilation is required.
+Successful optional setup enables both new units for boot and prints the Gen
+certificate/export commands. Create the Slipstream NS record as described below;
+the installer does not silently create DNS records with the Cloudflare token.
+Use normal SSH account management to create password or certificate accounts.
+
+Optional failure is reported without undoing the completed base VPN installation.
+Failed listener migration attempts rollback; interrupted migration or rollback
+errors still require the recovery instructions below. A low-memory preflight
+refuses optional installation if both available RAM and free swap are too low;
+it does not change swap, system toolchains or kernel settings automatically.
+
+For an existing installation, update/refresh helpers and explicitly run:
+
+```bash
+cd /root/eng
+git pull --ff-only origin main
+bash ./refresh-menu-v6.sh
+bash ./slipstream-install.sh \
+  --domain slip-ch.example.com --slowdns-domain ns-ch.example.com
+```
+
+If the same domain is already active it is audited without reinstallation.
+An existing staged identity/domain is not overwritten. A different domain needs
+explicit review/rollback rather than replacement. The separate source build
+and isolated test commands remain available for development and other build hosts.
+
 ## Topology
 
 ```

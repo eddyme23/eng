@@ -7,6 +7,10 @@ explicit opt-in dispatcher/migration candidate is now implemented and locally
 tested: see [DNS-DISPATCH.md](DNS-DISPATCH.md), including the first live VPS
 checkpoint. Do not run a third-party all-in-one deployment script over ENG.
 
+The main fresh installer now offers optional setup (default No), using the
+checksum-pinned bundled Linux amd64 binaries. That optional path is separate
+from the source-build/isolated development commands documented here.
+
 ## Upstream and native compatibility
 
 Audited upstream: https://github.com/Mygod/slipstream-rust

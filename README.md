@@ -3,7 +3,9 @@
 Optional browser account management: [ENG administration panel](PANEL.md).
 
 Optional Slipstream over shared DNS: [setup, validation and rollback](DNS-DISPATCH.md).
-It is explicitly enabled after installation; existing SlowDNS installations are not migrated automatically.
+Fresh installation offers Slipstream setup with a default of **skip**. Selecting it asks for a separate
+tunnel domain and activates the shared DNS dispatcher using verified prebuilt binaries.
+Existing VPS updates do not migrate SlowDNS automatically.
 
 Debian 12 Recommended; run as root. The installer requests a TLS certificate for the primary domain only, using Cloudflare DNS validation.
 

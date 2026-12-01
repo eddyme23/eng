@@ -24,6 +24,14 @@ if [[ -d "$script_dir/dnsdispatch" ]]; then
     if [[ ! "$file" -ef "$runtime_dir/dnsdispatch/${file##*/}" ]]; then install -m 644 "$file" "$runtime_dir/dnsdispatch/${file##*/}"; fi
   done
 fi
+# Verified prebuilt inputs let optional Slipstream setup run without compiling
+# Rust/C on a small live VPS, including from the installed runtime directory.
+if [[ -d "$script_dir/slipstream-prebuilt" ]]; then
+  install -d -m 755 "$runtime_dir/slipstream-prebuilt"
+  for file in "$script_dir"/slipstream-prebuilt/pin.json "$script_dir"/slipstream-prebuilt/linux-amd64.zip; do
+    if [[ ! "$file" -ef "$runtime_dir/slipstream-prebuilt/${file##*/}" ]]; then install -m 644 "$file" "$runtime_dir/slipstream-prebuilt/${file##*/}"; fi
+  done
+fi
 # Some systemd units execute immutable helper copies from /usr/local/libexec.
 # Keep the helpers that are direct script copies in sync during a live refresh;
 # otherwise a refreshed menu can still apply obsolete routing or render logic.

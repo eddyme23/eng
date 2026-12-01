@@ -247,6 +247,10 @@ done
 printf '\nFrimps installation completed. Menu: frimps-v6-menu\n'
 printf 'Primary domain: %s\nSlowDNS NS: %s\n' "$domain" "$slowdns_ns"
 
+# Optional DNS transport after the mandatory VPN stack is fully validated.
+# Declining, EOF or optional setup failure must retain the completed core install.
+bash "$script_dir/offer-slipstream.sh" "$domain" "$slowdns_ns"
+
 # Default is no. This optional standalone UI never pairs remote servers or
 # enables central mode; it reuses the primary domain certificate issued above.
 bash "$script_dir/offer-panel.sh"

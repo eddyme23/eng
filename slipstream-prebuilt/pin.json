@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "archive": "linux-amd64.zip",
+  "archiveSHA256": "083faeb1fdcf593b55fc2a821f2488826184af1a9d9c5c2c840045bfaa0d3680",
+  "target": "linux-amd64",
+  "upstream": "https://github.com/Mygod/slipstream-rust",
+  "commit": "7de506b222c83ae97a19a618e33fe26899af1bd5",
+  "picoquicCommit": "d4a865c54929cfeb2a61902a0340b8758ad5492e",
+  "license": "Apache-2.0; dependency notices included in archive",
+  "verification": "Native joint DNSTT/Slipstream integrity tests, Debian12 CLI smoke; one operator VPS Google DNS browsing passed; reboot/certificate-account tests pending"
+}
