@@ -17,6 +17,13 @@ done
 install -d -m 755 "$runtime_dir/dnstt-source"
 install -m 644 "$script_dir/dnstt-source/pin.json" "$runtime_dir/dnstt-source/pin.json"
 install -m 644 "$script_dir/dnstt-source/upstream-20260501.tar.gz" "$runtime_dir/dnstt-source/upstream-20260501.tar.gz"
+# Optional dispatcher sources are only built by its explicit opt-in command.
+if [[ -d "$script_dir/dnsdispatch" ]]; then
+  install -d -m 755 "$runtime_dir/dnsdispatch"
+  for file in "$script_dir"/dnsdispatch/*.go "$script_dir"/dnsdispatch/go.mod; do
+    if [[ ! "$file" -ef "$runtime_dir/dnsdispatch/${file##*/}" ]]; then install -m 644 "$file" "$runtime_dir/dnsdispatch/${file##*/}"; fi
+  done
+fi
 # Some systemd units execute immutable helper copies from /usr/local/libexec.
 # Keep the helpers that are direct script copies in sync during a live refresh;
 # otherwise a refreshed menu can still apply obsolete routing or render logic.

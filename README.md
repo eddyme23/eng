@@ -2,6 +2,9 @@
 
 Optional browser account management: [ENG administration panel](PANEL.md).
 
+Optional Slipstream over shared DNS: [setup, validation and rollback](DNS-DISPATCH.md).
+It is explicitly enabled after installation; existing SlowDNS installations are not migrated automatically.
+
 Debian 12 Recommended; run as root. The installer requests a TLS certificate for the primary domain only, using Cloudflare DNS validation.
 
 Installation:
@@ -37,6 +40,7 @@ bash ./install-frimps.sh
 | HCR | 8881 NTLS / 8444 TLS |
 | DNSTT | UDP/DoH/DoT 53 |
 | VayDNS | UDP/DoH/DoT 53 |
+| Slipstream (opt-in DNS dispatcher) | UDP 53, separate tunnel domain |
 | Hysteria 2 | UDP 443 |
 | WireGuard | UDP 4000 |
 | ZiVPN | UDP 6000-19999 |

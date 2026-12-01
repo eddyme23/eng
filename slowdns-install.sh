@@ -3,6 +3,10 @@ set -euo pipefail
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$PATH"
 case "$(uname -m)" in x86_64|amd64) ;; *) echo 'The default DNSTT installer requires Linux amd64.' >&2; exit 1;; esac
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+if [[ -s /etc/frimps-v6/dns-dispatch-state.json ]]; then
+  echo 'SlowDNS uses the managed DNS dispatcher; auditing without replacing its listener or identity.'
+  exec bash "$script_dir/dns-dispatch.sh" audit
+fi
 state_dir="${V6_STATE_DIR:-/etc/frimps-v6}"; opts="$state_dir/service-options.env"
 [[ $EUID -eq 0 ]] || { echo 'run as root' >&2; exit 1; }; [[ -r "$opts" ]] && source "$opts"
 ns="${V6_SLOWDNS_NS:-}"; [[ "$ns" =~ ^[A-Za-z0-9.-]+$ ]] || { echo 'configure a SlowDNS nameserver first' >&2; exit 1; }

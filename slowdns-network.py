@@ -59,6 +59,17 @@ def covers(local, flags, ip):
 
 
 def inspect(address, preflight=False):
+    dispatch = Path('/etc/frimps-v6/dns-dispatch-state.json')
+    if dispatch.exists():
+        if preflight or address != '127.0.0.1:15353':
+            raise ValueError('Managed DNS dispatcher is enabled; use dns-dispatch.sh audit or rollback first.')
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('dns_dispatch', Path(__file__).resolve().parent / 'dns-dispatch.py')
+        manager = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(manager)
+        manager.audit_record(json.loads(dispatch.read_text()), streams=False)
+        print('[OK] SlowDNS private listener and public DNS dispatcher ownership')
+        return
     targets = selected(address)
     if not targets:
         raise ValueError('No global listener addresses found')

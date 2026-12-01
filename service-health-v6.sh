@@ -22,6 +22,10 @@ listener_one() {
 }
 listener() {
   local current
+  if [[ $1 == frimps-slowdns.service && -s /etc/frimps-v6/dns-dispatch-state.json ]]; then
+    listener_one "$1" "$2" 15353
+    return
+  fi
   if [[ $1 == frimps-bhttp.service && ${BHTTP_ENGINE:-} == crisdev ]]; then
     for current in ${BHTTP_PORTS:-$3}; do listener_one "$1" "$2" "$current" || return 1; done
     return 0
@@ -30,6 +34,11 @@ listener() {
 }
 check() {
   local unit="$1" transport="$2" port="$3" failures=0 last=0 healthy=0
+  case "$unit" in
+    frimps-slowdns.service|frimps-slipstream.service|frimps-dns-dispatch.service)
+      if [[ -s /etc/frimps-v6/dns-dispatch-state.json ]] && grep -q '"phase": "preparing"' /etc/frimps-v6/dns-dispatch-state.json; then return 0; fi
+      ;;
+  esac
   # Deliberately disabled/absent services must remain disabled.
   systemctl is-enabled --quiet "$unit" || return 0
   if systemctl is-active --quiet "$unit"; then
@@ -70,6 +79,8 @@ frimps-v6-sshws.service t 3103
 frimps-v6-payloadgate.service t 3102
 frimps-v6-tlsmux.service t 9443
 frimps-slowdns.service u 53
+frimps-slipstream.service u 5300
+frimps-dns-dispatch.service u 53
 hysteria1-server.service u 36712
 hysteria2-server.service u 443
 zivpn.service u 5667

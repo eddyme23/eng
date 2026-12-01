@@ -28,6 +28,7 @@ restart() {
     all) units='frimps-xray frimps-v6-dropbear frimps-v6-ssh-backend frimps-v6-sshws frimps-v6-payloadgate frimps-v6-tlsmux frimps-hcr frimps-hcr-tls frimps-bhttp frimps-bhttp-alt.socket frimps-v6-udp-routing frimps-v6-wireguard-nat frimps-slowdns hysteria1-server hysteria2-server zivpn frimps-badvpn frimps-udp-custom frimps-socksip-network frimps-socksip frimps-openvpn-nat frimps-openvpn-udp frimps-openvpn-tcp frimps-openvpn-gateway frimps-openvpn-stunnel frimps-openvpn-bshield wg-quick@wg0 nginx haproxy' ;;
     *) die 'usage: maintenance-v6.sh restart {ssh|xray|udp|openvpn|wireguard|hcr|hcrtls|bhttp|all}' ;;
   esac
+  if [[ ${1:-} == udp || ${1:-} == all ]]; then units+=' frimps-slipstream frimps-dns-dispatch'; fi
   for unit in $units; do
     [[ $unit != frimps-bhttp-alt.socket ]] || continue
     if [[ $unit == frimps-bhttp ]]; then

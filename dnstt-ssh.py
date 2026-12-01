@@ -409,6 +409,8 @@ def main():
     restore = commands.add_parser('rollback')
     restore.add_argument('directory', type=Path)
     args = parser.parse_args()
+    if args.action != 'audit' and Path('/etc/frimps-v6/dns-dispatch-state.json').exists():
+        parser.error('DNS dispatcher is active; rollback it before staging or replacing SlowDNS.')
     if os.name != 'posix' or os.geteuid() != 0:
         parser.error('Run this management path as root on Linux')
     import fcntl

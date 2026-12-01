@@ -55,7 +55,14 @@ def running_config(text):
     address = listener[1]
     host, port = address.rsplit(':', 1)
     if port != '53':
-        raise ValueError('Unexpected SlowDNS port')
+        state = Path('/etc/frimps-v6/dns-dispatch-state.json')
+        if address != '127.0.0.1:15353' or not state.exists():
+            raise ValueError('Unexpected SlowDNS port')
+        record = json.loads(state.read_text())
+        if tail[2].lower().rstrip('.') != record['slowDomain']:
+            raise ValueError('Dispatcher domain does not match SlowDNS')
+        module('dns-dispatch').audit_record(record, streams=False)
+        return record['listen'], tail[2], tail[3]
     if host.strip('[]') in ('', '0.0.0.0', '::'):
         choices = module('slowdns-network').selected(address)
         ipv4 = [ip for ip, _ in choices if ip.version == 4]
