@@ -116,7 +116,9 @@ show_ports() {
     shadowsocks_port="$(jq -r '.shadowsocks.port // empty' "$state_dir/xray-settings.json")"
     if [[ $shadowsocks_port =~ ^[0-9]+$ ]]; then port_row 'gRPC TLS:' '443 TCP' 'SS2022:' "$shadowsocks_port TCP"; fi
   fi
-  port_row 'BHTTP:' "$(if [[ -r "$state_dir/bhttp.env" ]]; then source "$state_dir/bhttp.env"; ports="${BHTTP_PORTS:-$BHTTP_PORT}"; printf '%s TCP' "${ports// /, }"; else printf 'not installed'; fi)" 'HCR:' '8881 NTLS / 8444 TLS'
+  local bhttp_label='BHTTP:'
+  [[ ! -s "$state_dir/bhttp2-state.json" ]] || bhttp_label='BHTTP v1/v2:'
+  port_row "$bhttp_label" "$(if [[ -r "$state_dir/bhttp.env" ]]; then source "$state_dir/bhttp.env"; ports="${BHTTP_PORTS:-$BHTTP_PORT}"; printf '%s TCP' "${ports// /, }"; else printf 'not installed'; fi)" 'HCR:' '8881 NTLS / 8444 TLS'
   printf '%b-------------------------- SYSTEM RESOURCES -------------------------%b\n' "$RED" "$NC"
   printf '  %bRAM Used:%b  %-15s  %bCPU Used:%b  %-13s  %bBuffer:%b  %s\n' "$WHITE" "$NC" "$ram" "$WHITE" "$NC" "$cpu" "$WHITE" "$NC" "$buffer"
   line

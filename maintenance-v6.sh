@@ -69,7 +69,7 @@ logs() {
     xray) unit='frimps-xray.service' ;;
     ssh) unit='frimps-v6-sshws.service frimps-v6-payloadgate.service frimps-v6-tlsmux.service frimps-v6-ssh-backend.service' ;;
     openvpn) unit='frimps-openvpn-gateway.service frimps-openvpn-stunnel.service frimps-openvpn-bshield.service' ;;
-    bhttp) unit='frimps-bhttp.service frimps-bhttp-alt.socket frimps-bhttp-alt.service' ;;
+    bhttp) unit='frimps-bhttp.service frimps-bhttp2.service frimps-bhttp-mux.service frimps-bhttp-alt.socket frimps-bhttp-alt.service' ;;
     hcr) unit='frimps-hcr.service frimps-hcr-tls.service' ;;
     socksip) unit='frimps-socksip.service' ;;
     hysteria1) unit='hysteria1-server.service' ;;

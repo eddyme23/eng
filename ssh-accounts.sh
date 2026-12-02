@@ -198,7 +198,11 @@ case "$action" in
     if [[ -s "$state_dir/bhttp.env" ]] && systemctl is-active --quiet frimps-bhttp.service; then
       source "$state_dir/bhttp.env"
       bhttp_ports="${BHTTP_PORTS:-$BHTTP_PORT}"
-      printf '  BHTTP      : %s:%s (BHTTP client)\n' "$slowdns_ip" "${bhttp_ports// /, }"
+      if [[ -s "$state_dir/bhttp2-state.json" ]]; then
+        printf '  BHTTP      : %s:%s (BHTTP v1/v2 client)\n' "$slowdns_ip" "${bhttp_ports// /, }"
+      else
+        printf '  BHTTP      : %s:%s (BHTTP client)\n' "$slowdns_ip" "${bhttp_ports// /, }"
+      fi
     fi
     if [[ -s "$state_dir/hcr.env" ]] || systemctl cat frimps-hcr.service >/dev/null 2>&1; then
       HCR_PORT=8881

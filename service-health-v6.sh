@@ -27,6 +27,11 @@ listener() {
     return
   fi
   if [[ $1 == frimps-bhttp.service && ${BHTTP_ENGINE:-} == crisdev ]]; then
+    if [[ -s /etc/frimps-v6/bhttp2-state.json ]]; then
+      listener_one frimps-bhttp.service t 19091 || return 1
+      for current in ${BHTTP_PORTS:-$3}; do listener_one frimps-bhttp-mux.service t "$current" || return 1; done
+      return 0
+    fi
     for current in ${BHTTP_PORTS:-$3}; do listener_one "$1" "$2" "$current" || return 1; done
     return 0
   fi
@@ -35,6 +40,9 @@ listener() {
 check() {
   local unit="$1" transport="$2" port="$3" failures=0 last=0 healthy=0
   case "$unit" in
+    frimps-bhttp.service|frimps-bhttp2.service|frimps-bhttp-mux.service)
+      if [[ -s /etc/frimps-v6/bhttp2-state.json ]] && grep -q '"phase": "preparing"' /etc/frimps-v6/bhttp2-state.json; then return 0; fi
+      ;;
     frimps-slowdns.service|frimps-slipstream.service|frimps-dns-dispatch.service)
       if [[ -s /etc/frimps-v6/dns-dispatch-state.json ]] && grep -q '"phase": "preparing"' /etc/frimps-v6/dns-dispatch-state.json; then return 0; fi
       ;;
@@ -81,6 +89,8 @@ frimps-v6-tlsmux.service t 9443
 frimps-slowdns.service u 53
 frimps-slipstream.service u 5300
 frimps-dns-dispatch.service u 53
+frimps-bhttp2.service t 19092
+frimps-bhttp-mux.service state 0
 hysteria1-server.service u 36712
 hysteria2-server.service u 443
 zivpn.service u 5667

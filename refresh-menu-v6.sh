@@ -32,6 +32,14 @@ if [[ -d "$script_dir/slipstream-prebuilt" ]]; then
     if [[ ! "$file" -ef "$runtime_dir/slipstream-prebuilt/${file##*/}" ]]; then install -m 644 "$file" "$runtime_dir/slipstream-prebuilt/${file##*/}"; fi
   done
 fi
+if [[ -d "$script_dir/bhttp2" ]]; then
+  install -d -m 755 "$runtime_dir/bhttp2"
+  for file in "$script_dir"/bhttp2/server.py "$script_dir"/bhttp2/probe.py "$script_dir"/bhttp2/pin.json "$script_dir"/bhttp2/bhttp-mux-linux-amd64; do
+    file_mode=644
+    [[ ${file##*/} != bhttp-mux-linux-amd64 ]] || file_mode=755
+    if [[ ! "$file" -ef "$runtime_dir/bhttp2/${file##*/}" ]]; then install -m "$file_mode" "$file" "$runtime_dir/bhttp2/${file##*/}"; fi
+  done
+fi
 # Some systemd units execute immutable helper copies from /usr/local/libexec.
 # Keep the helpers that are direct script copies in sync during a live refresh;
 # otherwise a refreshed menu can still apply obsolete routing or render logic.

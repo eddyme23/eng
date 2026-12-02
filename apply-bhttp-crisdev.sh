@@ -5,6 +5,11 @@ export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$PATH"
 [[ $EUID -eq 0 && $(uname -s) == Linux ]] || { echo 'Run as root on Linux.' >&2; exit 1; }
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 state_dir="${V6_STATE_DIR:-/etc/frimps-v6}"
+if [[ -s "$state_dir/bhttp2-state.json" ]]; then
+  if [[ ${1:-} == --rollback ]]; then echo 'Rollback shared BHTTP v2 first with bhttp2-manage.sh.' >&2; exit 1; fi
+  echo 'Shared v1/v2 is active; auditing without replacing public listener ownership.'
+  exec bash "$script_dir/bhttp2-manage.sh" audit
+fi
 unit=/etc/systemd/system/frimps-bhttp.service
 binary=/opt/frimps-bhttp/bhttp-server
 socket_unit=/etc/systemd/system/frimps-bhttp-alt.socket

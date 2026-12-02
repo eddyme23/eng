@@ -250,6 +250,7 @@ printf 'Primary domain: %s\nSlowDNS NS: %s\n' "$domain" "$slowdns_ns"
 # Optional DNS transport after the mandatory VPN stack is fully validated.
 # Declining, EOF or optional setup failure must retain the completed core install.
 bash "$script_dir/offer-slipstream.sh" "$domain" "$slowdns_ns"
+bash "$script_dir/offer-bhttp2.sh"
 
 # Default is no. This optional standalone UI never pairs remote servers or
 # enables central mode; it reuses the primary domain certificate issued above.

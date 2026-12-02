@@ -50,6 +50,7 @@ if [[ "$mode" == '--live' ]]; then
     check_listener "$port"
   done
   if [[ -s "$state_dir/bhttp.env" ]]; then
+    if [[ -s /etc/frimps-v6/bhttp2-state.json ]]; then check_cmd bash "$script_dir/bhttp2-manage.sh" audit; fi
     source "$state_dir/bhttp.env"
     check_cmd systemctl is-active --quiet frimps-bhttp
     for bhttp_port in ${BHTTP_PORTS:-$BHTTP_PORT}; do check_listener "$bhttp_port"; done

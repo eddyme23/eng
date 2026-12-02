@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "target": "linux-amd64",
+  "sha256": "1377f7151ea381fb97590e16cc2a2afb8f34e54ba12455890719a780054b912f",
+  "source": "../bhttpmux/main.go",
+  "wire": "BHP2 features7; BLN2/BOK2; cumulative ACK/resume; transparent CRISDEV v1 routing",
+  "sourceSHA256": "69814cd67ad3d13f2f2f013cee7251d216302bbf5fa24156c360f6de4174f43c"
+}

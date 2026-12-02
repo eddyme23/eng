@@ -2,6 +2,7 @@
 # Read-only local checks; not proof of mobile browsing.
 set -uo pipefail
 state_dir="${V6_STATE_DIR:-/etc/frimps-v6}"
+if [[ -s "$state_dir/bhttp2-state.json" ]]; then exec bash "$(dirname "$0")/bhttp2-manage.sh" audit; fi
 [[ ! -r "$state_dir/bhttp.env" ]] || source "$state_dir/bhttp.env"
 systemctl status frimps-bhttp.service --no-pager --full || true
 systemctl show frimps-bhttp.service -p ExecStart -p MemoryCurrent -p MemoryMax -p NRestarts --no-pager || true

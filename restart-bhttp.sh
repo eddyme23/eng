@@ -1,6 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 restart_bhttp() {
+  if [[ -s /etc/frimps-v6/bhttp2-state.json ]]; then
+    systemctl stop frimps-bhttp-mux.service || return 1
+    systemctl restart frimps-bhttp.service frimps-bhttp2.service || return 1
+    systemctl start frimps-bhttp-mux.service || return 1
+    bash "$(dirname -- "${BASH_SOURCE[0]}")/bhttp2-manage.sh" audit || return 1
+    echo 'BHTTP v1/v2 shared listeners restarted.'
+    return 0
+  fi
   systemctl cat frimps-bhttp.service >/dev/null 2>&1 || { echo 'BHTTP is not installed.' >&2; return 1; }
   local has_socket=false
   if systemctl cat frimps-bhttp-alt.socket >/dev/null 2>&1; then

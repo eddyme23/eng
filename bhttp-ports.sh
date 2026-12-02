@@ -4,7 +4,7 @@ bhttp_port_available() {
   local port="$1" sockets pids pid owner allowed=' '
   sockets=$(ss -H -ltnp "( sport = :$port )") || return 1
   [[ -n $sockets ]] || return 0
-  for owner in frimps-bhttp.service frimps-bhttp-alt.service; do
+  for owner in frimps-bhttp.service frimps-bhttp-alt.service frimps-bhttp-mux.service; do
     pid=$(systemctl show "$owner" -p MainPID --value 2>/dev/null || true)
     [[ $pid =~ ^[1-9][0-9]*$ ]] && allowed+="$pid "
   done

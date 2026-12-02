@@ -49,6 +49,7 @@ if [[ -s "$state_dir/bhttp.env" ]]; then
   source "$state_dir/bhttp.env"
   ports="${BHTTP_PORTS:-${BHTTP_PORT:-}}"
   [[ -z $ports ]] || printf '  BHTTP      : %s:%s\n' "$ipv4" "${ports// /, }"
+  [[ ! -s "$state_dir/bhttp2-state.json" ]] || printf '  BHTTP mode : v1 / v2 on the same ports\n'
 fi
 if [[ -s "$state_dir/hcr.env" ]]; then
   source "$state_dir/hcr.env"
