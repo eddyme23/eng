@@ -25,8 +25,9 @@ class AccountProtocolDetailsTest(unittest.TestCase):
             (state/'dns-dispatch-state.json').write_text(json.dumps({'phase':'active','slipDomain':'slip-ch.example.test','privateKey':'DO NOT PRINT'}))
             for auth in ['password','certificate']:
                 text=self.render(state,auth)
-                for expected in ['BHTTP v1','BHTTP v2','82.40.23.130:90, 8180, 8081','slip-ch.example.test','ns-ch.example.test','a'*64,'dns-dispatch.sh export','vaydns+tls://dns.google:853']:
+                for expected in ['BHTTP v1','BHTTP v2','82.40.23.130:90, 8180, 8081','slip-ch.example.test','ns-ch.example.test','a'*64,'vaydns+tls://dns.google:853']:
                     self.assertIn(expected,text)
+                self.assertNotIn('Slipstream Gen:',text)
                 self.assertNotIn('DO NOT PRINT',text)
                 self.assertIn('Same SSH certificate bundle' if auth=='certificate' else 'Same SSH username and password',text)
     def test_missing_incomplete_and_single_port_are_not_advertised_as_installed(self):

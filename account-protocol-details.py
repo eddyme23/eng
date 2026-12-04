@@ -78,7 +78,6 @@ def details(state,ip,ns,key,auth):
         print('  Slipstream : '+ip+':53 (UDP) ['+status('frimps-slipstream.service','frimps-dns-dispatch.service')+']')
         print('  Slipstream NS: '+str(slip['slipDomain']))
         print('  Slipstream auth: '+('Same SSH certificate bundle' if auth=='certificate' else 'Same SSH username and password'))
-        print('  Slipstream Gen: bash ./dns-dispatch.sh export (includes public TLS certificate)')
         print('  Slipstream tweak: recursive resolver 8.8.8.8:53; or authoritative '+ip+':53')
         try:
             certificate=slipstream_certificate(slip)
