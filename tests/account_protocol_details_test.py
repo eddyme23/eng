@@ -1,4 +1,5 @@
 import contextlib
+import hashlib
 import importlib.util
 import io
 import json
@@ -43,5 +44,28 @@ class AccountProtocolDetailsTest(unittest.TestCase):
         for name,auth in [('ssh-accounts.sh','password'),('certificate-details.sh','certificate')]:
             text=(ROOT/name).read_text(encoding='utf-8')
             self.assertIn('account-protocol-details.py',text);self.assertIn('--auth '+auth,text)
+
+    def test_public_slipstream_pem_printed_for_both_account_types(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state=Path(tmp);candidate=state/'candidate';candidate.mkdir()
+            pem='-----BEGIN CERTIFICATE-----\nYWJjZA==\n-----END CERTIFICATE-----\n'
+            (candidate/'server.pem').write_bytes(pem.encode())
+            (candidate/'server.key').write_text('PRIVATE MUST NOT BE READ')
+            (candidate/'config.json').write_text(json.dumps({'certificateSHA256':hashlib.sha256(pem.encode()).hexdigest()}))
+            (state/'dns-dispatch-state.json').write_text(json.dumps({'phase':'active','slipDomain':'slip.example.test','candidate':str(candidate)}))
+            for auth in ['password','certificate']:
+                output=self.render(state,auth)
+                self.assertIn(pem.strip(),output);self.assertIn('Copy the complete BEGIN/END CERTIFICATE block',output)
+                self.assertNotIn('PRIVATE MUST NOT BE READ',output)
+            (candidate/'server.pem').write_text(pem+'CHANGED')
+            output=self.render(state)
+            self.assertIn('unavailable or fingerprint mismatch',output);self.assertNotIn('BEGIN CERTIFICATE',output)
+
+    def test_combined_public_and_private_pem_is_never_displayed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            candidate=Path(tmp);raw=b'-----BEGIN CERTIFICATE-----\nYWJjZA==\n-----END CERTIFICATE-----\n-----BEGIN PRIVATE KEY-----\nsecret\n-----END PRIVATE KEY-----\n'
+            (candidate/'server.pem').write_bytes(raw)
+            (candidate/'config.json').write_text(json.dumps({'certificateSHA256':hashlib.sha256(raw).hexdigest()}))
+            with self.assertRaisesRegex(ValueError,'only the public'):m.slipstream_certificate({'candidate':str(candidate)})
 
 if __name__=='__main__':unittest.main()

@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Read-only, shared DNS/Slipstream/BHTTP details for SSH account summaries."""
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import re
 import shlex
+import ssl
 import subprocess
 
 def load(path):
@@ -37,6 +39,20 @@ def status(*units):
     if any(s=='active' for s in states):return 'Partly active'
     return 'Stopped' if all(s=='inactive' for s in states) else 'Unavailable'
 
+def slipstream_certificate(record):
+    candidate=Path(record.get('candidate',''))
+    if not candidate.is_absolute():raise ValueError('Slipstream certificate location is not configured')
+    raw=(candidate/'server.pem').read_bytes()
+    if len(raw)>65536:raise ValueError('Unexpected Slipstream certificate size')
+    config=load(candidate/'config.json')
+    if hashlib.sha256(raw).hexdigest()!=config.get('certificateSHA256'):
+        raise ValueError('Slipstream certificate does not match its configured fingerprint')
+    text=raw.decode('ascii').strip()
+    if not re.fullmatch(r'-----BEGIN CERTIFICATE-----\s+[A-Za-z0-9+/=\s]+\s+-----END CERTIFICATE-----',text):
+        raise ValueError('Expected only the public Slipstream certificate PEM')
+    ssl.PEM_cert_to_DER_cert(text)
+    return text
+
 def details(state,ip,ns,key,auth):
     state=Path(state)
     configured_ports=ports(state/'bhttp.env')
@@ -64,6 +80,14 @@ def details(state,ip,ns,key,auth):
         print('  Slipstream auth: '+('Same SSH certificate bundle' if auth=='certificate' else 'Same SSH username and password'))
         print('  Slipstream Gen: bash ./dns-dispatch.sh export (includes public TLS certificate)')
         print('  Slipstream tweak: recursive resolver 8.8.8.8:53; or authoritative '+ip+':53')
+        try:
+            certificate=slipstream_certificate(slip)
+        except (ValueError,OSError,UnicodeError):
+            print('  Slipstream certificate: unavailable or fingerprint mismatch; run bash ./dns-dispatch.sh audit')
+        else:
+            print('\n  Slipstream server certificate for Gen (public PEM):')
+            print(certificate)
+            print('  Copy the complete BEGIN/END CERTIFICATE block into Gen.\n')
     else:print('  Slipstream : '+('Setup incomplete; inspect dns-dispatch.sh audit' if slip else 'Not configured'))
     print('  Endpoints show configuration/service state; client browsing still requires verification.')
 
