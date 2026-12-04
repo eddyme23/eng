@@ -8,6 +8,10 @@ failed_units=()
 units+=' frimps-slipstream frimps-dns-dispatch'
 units+=' frimps-bhttp2 frimps-bhttp-mux'
 for unit in $units; do
+  stopped_unit="$unit"; [[ $stopped_unit == *.service || $stopped_unit == *.socket || $stopped_unit == *.timer ]] || stopped_unit+=.service
+  if [[ -f ${V6_STATE_DIR:-/etc/frimps-v6}/stopped-services/$stopped_unit ]]; then
+    echo "Kept operator-stopped: $unit"; continue
+  fi
   if [[ $unit == frimps-v6-ssh-backend && ! -s ${V6_STATE_DIR:-/etc/frimps-v6}/ssh-capacity.env ]]; then continue; fi
   if systemctl cat "$unit" >/dev/null 2>&1; then
     if ! systemctl enable --now "$unit"; then

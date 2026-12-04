@@ -40,6 +40,7 @@ restart() {
   done
 }
 backup() {
+  umask 077
   stamp="$(date -u +%Y%m%dT%H%M%SZ)"; out="/root/frimps-backup-$stamp.tgz"
   tar -czf "$out" --ignore-failed-read /etc/slowdns /etc/frimps-v6 /etc/frimps-app-auth /etc/ssh /etc/hysteria1 /etc/hysteria2 /etc/zivpn /etc/openvpn /etc/wireguard /etc/systemd/system 2>/dev/null
   chmod 600 "$out"; echo "Backup created: $out"

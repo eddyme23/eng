@@ -10,8 +10,9 @@ needs network access for the compiler archive and time/RAM to compile it.
 
 The old SLDNS download and ePro SlowDNS upgrade have been retired. HCR is
 unchanged. Existing ePro backups can still be restored. Diagnostic, key,
-MTU and network helpers remain relevant and are retained. No SlipGate manager,
-SOCKS server, DNS router, Xray, Reality or independent VayDNS server is installed.
+MTU and network helpers remain relevant and are retained. The DNSTT installer
+does not install SlipGate, a SOCKS backend, Xray, REALITY or an independent
+VayDNS server. ENG has separate optional Xray and Slipstream/dispatcher installers.
 
 The isolated stage/activate commands below remain available for manual comparisons.
 Fresh installs create only the production SlowDNS service, enabled for boot.

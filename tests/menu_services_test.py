@@ -34,6 +34,27 @@ class MenuServicesTest(unittest.TestCase):
                 self.assertIn(expected, result.stdout)
                 self.assertIn('[07] Xray Account Management', result.stdout)
 
+    def test_start_stop_status_numbered_services_dispatch(self):
+        groups=['hysteria1','slipstream','zivpn','udpcustom','bhttp1','bhttp2','bhttp']
+        for action in ['start','stop','status']:
+            for number,group in enumerate(groups,1):
+                code=('set -u\nRED= GREEN= YELLOW= BLUE= CYAN= WHITE= BOLD= NC=\n'+self.menu_functions()
+                      +'\nscript_dir=/fixture; clear() { :; }; pause() { :; }; '
+                      +'python3() { printf "CONTROL %s\\n" "$*"; }; service_state_menu '+action)
+                result=self.run_shell(code,str(number)+'\n00\n')
+                self.assertEqual(result.returncode,0,result.stderr)
+                self.assertIn('CONTROL /fixture/service-control.py '+action+' '+group,result.stdout)
+
+    def test_service_choices_show_current_state_before_selection(self):
+        code=('set -u\nRED= GREEN= YELLOW= BLUE= CYAN= WHITE= BOLD= NC=\n'+self.menu_functions()
+              +'\nscript_dir=/fixture; clear() { :; }; '
+              +'python3() { printf "1\\tHysteria 1\\tActive\\n2\\tSlipstream\\tStopped by you\\n6\\tBHTTP v2 only\\tNot installed\\n7\\tBHTTP shared\\tPartly active\\n"; }; '
+              +'service_state_menu status')
+        result=self.run_shell(code,'00\n')
+        self.assertEqual(result.returncode,0,result.stderr)
+        for label in ['Hysteria 1 [Active]','Slipstream [Stopped by you]','BHTTP v2 only [Not installed]','BHTTP shared [Partly active]']:
+            self.assertIn(label,result.stdout)
+
     def run_shell(self, code, data=""):
         with tempfile.TemporaryDirectory() as directory:
             script = Path(directory) / "check.sh"
@@ -211,6 +232,16 @@ set -- account1
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("nginx", result.stderr)
             self.assertNotIn("active and enabled for boot", result.stdout)
+
+    def test_menu_refresh_does_not_enable_operator_stopped_service(self):
+        setup=('root=$(mktemp -d); trap \'rm -rf "$root"\' EXIT; '
+               +'export V6_STATE_DIR="$root"; mkdir -p "$root/stopped-services"; '
+               +'touch "$root/stopped-services/frimps-slipstream.service"; '
+               +'systemctl() { printf "SYSTEMCTL %s\\n" "$*"; };\n')
+        result=self.run_shell(setup+self.enable_script())
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertIn('Kept operator-stopped: frimps-slipstream',result.stdout)
+        self.assertNotIn('SYSTEMCTL enable --now frimps-slipstream',result.stdout)
 
     def test_enabler_success(self):
         result = self.run_shell('systemctl() { return 0; };\n' + self.enable_script())

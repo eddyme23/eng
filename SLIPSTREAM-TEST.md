@@ -1,15 +1,14 @@
 # Slipstream / SSH candidate — local preparation, not production integration
 
-FastDNS is excluded. BHTTP v2 and VayDNS testing are separate work.
-There is no Slipstream fresh-install default or panel integration. The isolated
-test commands below do not create public listeners or systemd units. A separate
-explicit opt-in dispatcher/migration candidate is now implemented and locally
-tested: see [DNS-DISPATCH.md](DNS-DISPATCH.md), including the first live VPS
-checkpoint. Do not run a third-party all-in-one deployment script over ENG.
+FastDNS is excluded. Fresh ENG installation now configures Slipstream alongside
+SlowDNS using checksum-pinned Linux amd64 prebuilts and the QNAME dispatcher.
+Enter a separate delegated Slipstream domain during installation. Existing VPSs
+use activate-default-transports.sh explicitly; existing domains/keys are reused.
+See [DNS-DISPATCH.md](DNS-DISPATCH.md) for migration/rollback details.
 
-The main fresh installer now offers optional setup (default No), using the
-checksum-pinned bundled Linux amd64 binaries. That optional path is separate
-from the source-build/isolated development commands documented here.
+The source-build and isolated development commands below remain separate from
+production installation. They do not create public listeners or systemd units.
+Do not run a third-party all-in-one deployment script over ENG.
 
 ## Upstream and native compatibility
 

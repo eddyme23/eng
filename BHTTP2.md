@@ -1,4 +1,4 @@
-# Optional BHTTP v2 on existing BHTTP ports
+# BHTTP v1/v2 on shared BHTTP ports
 
 This integration keeps the existing CRISDEV BHTTP v1 binary and account model.
 An ENG frontend owns the already configured public TCP ports (normally 90,
@@ -15,18 +15,15 @@ not silently downgrade to v1.
 
 ## Enable
 
-Fresh installation offers this after the mandatory stack is validated:
-
-```
-Enable BHTTP v2 alongside v1 on the same ports? [y/N]:
-```
-
-Default/blank/EOF is No. It does not replace a working v1 setup automatically.
-The optional path requires the existing managed CRISDEV v1 service on its known
+Fresh installation enables v2 alongside v1 automatically, before final service
+validation. There is no opt-in/skip prompt. Existing VPSs activate explicitly via
+activate-default-transports.sh or bhttp2-manage.sh install. Already configured
+frontends are audited without replacing their account model.
+The frontend requires the existing managed CRISDEV v1 service on its known
 ports. Unsupported/custom units, occupied private ports, changed metadata or
 wrong frontend checksum fail before listener migration. Linux amd64 prebuilt
 frontend and Python stdlib backend require no Rust or Go compilation on the VPS.
-Low available memory without swap fails the optional preflight; no swap/kernel
+Low available memory without swap fails the setup preflight; no swap/kernel
 settings are changed automatically.
 
 For an existing VPS:

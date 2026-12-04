@@ -238,11 +238,35 @@ utilities_menu() {
 maintenance_menu() {
   while true; do
     clear; menu_title 'SERVICE CONTROLS'
-    item 1 'Restart SSH services'; item 2 'Restart UDP services'; item 3 'Restart OpenVPN services'; item 4 'Restart WireGuard'; item 5 'Restart all Frimps services'; item 6 'Create managed-state backup'; item 7 'Remove expired managed accounts'; item 8 'View protocol logs'; back_item
+    item 1 'Restart SSH services'; item 2 'Restart UDP services'; item 3 'Restart OpenVPN services'; item 4 'Restart WireGuard'; item 5 'Restart all Frimps services'; item 6 'Create managed-state backup'; item 7 'Remove expired managed accounts'; item 8 'View protocol logs'; item 9 'Start service'; item 10 'Stop service'; item 11 'Service status'; back_item
     read_menu_option x '  ► Option: ' || return
     case "$x" in
-      1) bash "$script_dir/maintenance-v6.sh" restart ssh; pause;; 2) bash "$script_dir/maintenance-v6.sh" restart udp; pause;; 3) bash "$script_dir/maintenance-v6.sh" restart openvpn; pause;; 4) bash "$script_dir/maintenance-v6.sh" restart wireguard; pause;; 5) read -r -p 'Restart all managed services? [y/N] ' confirm; [[ "$confirm" =~ ^[Yy]$ ]] && bash "$script_dir/maintenance-v6.sh" restart all; pause;; 6) bash "$script_dir/maintenance-v6.sh" backup; pause;; 7) read -r -p 'Remove expired managed accounts? [y/N] ' confirm; [[ "$confirm" =~ ^[Yy]$ ]] && bash "$script_dir/maintenance-v6.sh" cleanup; pause;; 8) protocol_logs_menu;; 0) return;; *) printf '%bInvalid option.%b\n' "$RED" "$NC"; sleep 1;;
+      1) bash "$script_dir/maintenance-v6.sh" restart ssh; pause;; 2) bash "$script_dir/maintenance-v6.sh" restart udp; pause;; 3) bash "$script_dir/maintenance-v6.sh" restart openvpn; pause;; 4) bash "$script_dir/maintenance-v6.sh" restart wireguard; pause;; 5) read -r -p 'Restart all managed services? [y/N] ' confirm; [[ "$confirm" =~ ^[Yy]$ ]] && bash "$script_dir/maintenance-v6.sh" restart all; pause;; 6) bash "$script_dir/maintenance-v6.sh" backup; pause;; 7) read -r -p 'Remove expired managed accounts? [y/N] ' confirm; [[ "$confirm" =~ ^[Yy]$ ]] && bash "$script_dir/maintenance-v6.sh" cleanup; pause;; 8) protocol_logs_menu;; 9) service_state_menu start;; 10) service_state_menu stop;; 11) service_state_menu status;; 0) return;; *) printf '%bInvalid option.%b\n' "$RED" "$NC"; sleep 1;;
     esac
+  done
+}
+
+service_state_menu() {
+  local action="$1" selected group rows number label status
+  while true; do
+    clear; menu_title "SERVICE ${action^^}"
+    if rows="$(python3 "$script_dir/service-control.py" menu-status)"; then
+      while IFS=$'\t' read -r number label status; do
+        [[ $number =~ ^[1-7]$ ]] && item "$number" "$label [$status]"
+      done <<< "$rows"
+    else
+      item 1 'Hysteria 1 [Unknown]'; item 2 'Slipstream [Unknown]'; item 3 'ZiVPN [Unknown]'; item 4 'UDP Custom [Unknown]'
+      item 5 'BHTTP v1 only [Unknown]'; item 6 'BHTTP v2 only [Unknown]'; item 7 'BHTTP v1/v2 and shared frontend [Unknown]'
+    fi
+    back_item
+    read_menu_option selected '  ► Select service: ' || return
+    case "$selected" in
+      1) group=hysteria1;; 2) group=slipstream;; 3) group=zivpn;; 4) group=udpcustom;;
+      5) group=bhttp1;; 6) group=bhttp2;; 7) group=bhttp;; 0) return;; *) echo 'Invalid option.'; continue;;
+    esac
+    if [[ $action == stop ]]; then echo 'Stopping disconnects this protocol. Accounts and settings are retained.'; fi
+    python3 "$script_dir/service-control.py" "$action" "$group"
+    pause
   done
 }
 
@@ -301,7 +325,7 @@ while true; do
   item 6 'ZiVPN Account Management (UDP)'
   item 7 'Xray Account Management (VLESS / VMess / Trojan / Shadowsocks)'
   item 8 'Monitor Active Connections'
-  item 9 'Service Controls (restart protocols)'
+  item 9 'Service Controls (start / stop / restart)'
   item 10 'Create Frimps Backup'
   item 11 'System Utilities (BBR / Netflix)'
   item 12 'Advanced Settings (domain / obfuscation)'

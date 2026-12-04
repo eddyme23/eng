@@ -5,61 +5,39 @@ import subprocess
 import sys
 import tempfile
 import unittest
-
-ROOT = Path(__file__).resolve().parents[1]
-BASH = 'C:/Program Files/Git/bin/bash.exe' if os.name == 'nt' else shutil.which('bash')
-
-
-@unittest.skipUnless(BASH, 'Bash required')
-class SlipstreamOfferTest(unittest.TestCase):
-    def offer(self, answer, status=0):
-        with tempfile.TemporaryDirectory() as temp:
-            folder = Path(temp)
-            for name in ('offer-slipstream.sh', 'slipstream-install.py', 'slipstream-test.py'):
-                shutil.copyfile(ROOT / name, folder / name)
-            (folder / 'slipstream-install.sh').write_text('printf "SLIPSTREAM_INSTALL %s\\n" "$*"\nexit ' + str(status) + '\n')
-            (folder / 'bin').mkdir()
-            interpreter = folder / 'bin/python3'
-            interpreter.write_text('#!/usr/bin/env bash\nexec "$SLIP_TEST_PY" "$@"\n')
-            interpreter.chmod(0o755)
-            env = dict(os.environ, SLIP_TEST_PY=sys.executable.replace('\\', '/'))
-            env['PATH'] = str(folder / 'bin') + os.pathsep + env.get('PATH', '')
-            result = subprocess.run([BASH, './offer-slipstream.sh', 'fr.example.com', 'ns-fr.example.com'],
-                                    input=answer.encode(), cwd=folder, env=env, capture_output=True, timeout=20)
-            self.assertEqual(result.returncode, 0, result.stderr.decode())
-            return (result.stdout + result.stderr).decode()
-
-    def test_skip_blank_no_eof_invalid_answer_never_installs(self):
-        for answer in ('n\n', '\n', '', 'invalid\n'):
-            with self.subTest(answer=answer):
-                self.assertNotIn('SLIPSTREAM_INSTALL', self.offer(answer))
-
-    def test_yes_default_or_custom_domain_passes_both_domains(self):
-        output = self.offer('y\n\n')
-        self.assertIn('--domain slip-fr.example.com', output)
-        self.assertIn('--slowdns-domain ns-fr.example.com', output)
-        self.assertIn('--domain tunnel.example.com', self.offer('yes\ntunnel.example.com\n'))
-
-    def test_domain_zero_or_eof_skips(self):
-        for answer in ('y\n0\n', 'y\n'):
-            self.assertNotIn('SLIPSTREAM_INSTALL', self.offer(answer))
-
-    def test_invalid_or_overlapping_domain_reprompts(self):
-        output = self.offer('y\nns-fr.example.com\nno;command.example.com\nslip.example.com\n')
-        self.assertEqual(output.count('SLIPSTREAM_INSTALL'), 1)
-        self.assertIn('--domain slip.example.com', output)
-
-    def test_optional_failure_does_not_fail_core_install(self):
-        output = self.offer('y\nslip.example.com\n', 1)
-        self.assertIn('completed VPN installation remains available', output)
-        self.assertNotIn('active and enabled for boot', output)
-
-    def test_prompt_after_required_validation_and_before_panel(self):
-        source = (ROOT / 'install-frimps.sh').read_text()
-        offer = source.index('bash "$script_dir/offer-slipstream.sh"')
-        self.assertGreater(offer, source.index('services failed to start:'))
-        self.assertLess(offer, source.index('bash "$script_dir/offer-panel.sh"'))
-
-
-if __name__ == '__main__':
-    unittest.main()
+ROOT=Path(__file__).resolve().parents[1]
+BASH='C:/Program Files/Git/bin/bash.exe' if os.name=='nt' else shutil.which('bash')
+@unittest.skipUnless(BASH,'Bash required')
+class DefaultSlipstreamTest(unittest.TestCase):
+ def setup_service(self,answer='',domain='',status=0,existing=''):
+  with tempfile.TemporaryDirectory() as temp:
+   folder=Path(temp)
+   for name in ('offer-slipstream.sh','slipstream-install.py','slipstream-test.py'):shutil.copyfile(ROOT/name,folder/name)
+   (folder/'slipstream-install.sh').write_text('printf "SLIP_INSTALL %s\\n" "$*"\nexit '+str(status)+'\n')
+   (folder/'dns-dispatch.sh').write_text('echo DISPATCH_AUDIT\n')
+   (folder/'bin').mkdir();interpreter=folder/'bin/python3'
+   interpreter.write_text('#!/usr/bin/env bash\nexec "$SLIP_TEST_PY" "$@"\n');interpreter.chmod(0o755)
+   if existing:(folder/'dns-dispatch-state.json').write_text(__import__('json').dumps({'slipDomain':existing}))
+   env=dict(os.environ,SLIP_TEST_PY=sys.executable.replace('\\','/'),V6_STATE_DIR=str(folder).replace('\\','/'),V6_SLIPSTREAM_DOMAIN='')
+   env['PATH']=str(folder/'bin')+os.pathsep+env.get('PATH','')
+   return subprocess.run([BASH,'./offer-slipstream.sh','fr.example.com','ns-fr.example.com',domain],input=answer.encode(),cwd=folder,env=env,capture_output=True,timeout=20)
+ def test_domain_prompt_blank_uses_suggested_domain(self):
+  result=self.setup_service('\n');self.assertEqual(result.returncode,0,result.stderr)
+  self.assertIn(b'--domain slip-fr.example.com',result.stdout);self.assertIn(b'DISPATCH_AUDIT',result.stdout)
+ def test_explicit_domain_needs_no_stdin(self):
+  result=self.setup_service(domain='slip.example.com');self.assertEqual(result.returncode,0,result.stderr)
+  self.assertIn(b'--slowdns-domain ns-fr.example.com',result.stdout)
+ def test_eof_zero_and_install_failure_are_not_success(self):
+  for result in [self.setup_service(),self.setup_service('0\n'),self.setup_service(domain='slip.example.com',status=1)]:
+   self.assertNotEqual(result.returncode,0);self.assertNotIn(b'active and enabled',result.stdout)
+ def test_overlap_reprompts(self):
+  result=self.setup_service('ns-fr.example.com\nslip.example.com\n')
+  self.assertEqual(result.returncode,0,result.stderr);self.assertIn(b'--domain slip.example.com',result.stdout)
+ def test_existing_domain_preserved_and_conflict_refused(self):
+  result=self.setup_service(existing='old.example.com');self.assertEqual(result.returncode,0,result.stderr);self.assertIn(b'--domain old.example.com',result.stdout)
+  result=self.setup_service(domain='new.example.com',existing='old.example.com');self.assertNotEqual(result.returncode,0);self.assertNotIn(b'SLIP_INSTALL',result.stdout)
+ def test_fresh_setup_before_validation(self):
+  source=(ROOT/'install-frimps.sh').read_text(encoding='utf-8')
+  self.assertLess(source.index('bash "$script_dir/offer-slipstream.sh"'),source.index('services failed to start:'))
+  self.assertIn('Slipstream nameserver (separate from SlowDNS)',source)
+if __name__=='__main__':unittest.main()

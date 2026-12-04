@@ -5,6 +5,8 @@
 set -euo pipefail
 [[ $EUID -eq 0 ]] || { echo 'run as root' >&2; exit 1; }
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+# Retire only the removed ENG certificate experiment, including uploaded sources.
+python3 "$script_dir/retire-hy1-certificate.py" --checkout "$script_dir"
 runtime_dir=/usr/local/lib/frimps-v6
 helper_dir=/usr/local/libexec
 install -d -m 755 "$runtime_dir"

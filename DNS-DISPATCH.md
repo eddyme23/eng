@@ -1,34 +1,28 @@
-# Opt-in SlowDNS + Slipstream shared UDP53 candidate
+# SlowDNS + Slipstream shared UDP53
 
-This is an opt-in integration, not a default fresh-install feature. It has been
-activated by the operator on one ENG test VPS; broader rollout and reboot testing
-remain pending. FastDNS is excluded. BHTTP v2 and VayDNS testing are unchanged.
+Fresh installation configures this integration by default. It has previously
+been activated by the operator on an ENG test VPS; broader rollout and real
+reboot verification remain deployment checks. FastDNS is excluded.
 
-## Fresh-install choice
+## Fresh installation
 
-After the mandatory VPN services pass validation, the installer asks:
+The installer asks for a distinct Slipstream tunnel domain (suggested
+`slip-PRIMARY_DOMAIN`) alongside the SlowDNS name. It rejects overlapping names;
+there is no opt-in or skip prompt. Setup must pass before installation reports
+completion. Existing configured domains and TLS identities are preserved.
 
-```
-Install Slipstream alongside SlowDNS? [y/N]:
-```
+`slipstream-install.sh` uses checksum-verified bundled Linux amd64 binaries,
+prepares/preserves the separate TLS identity, and performs the backed-up listener
+migration below. No Rust/C/Go compilation is required on the VPS. Both new units
+are enabled for boot. Create the Slipstream NS record as described below; ENG
+does not silently create DNS records with the Cloudflare token. Existing SSH
+password or certificate accounts are used for authentication.
 
-Blank, No or EOF skips without preparing a Slipstream identity or changing
-SlowDNS. Yes asks for a distinct tunnel domain (default `slip-PRIMARY_DOMAIN`);
-enter `0` to skip at that point. Invalid/overlapping names are rejected.
-
-If selected, `slipstream-install.sh` verifies and uses the bundled Linux amd64
-binaries, prepares/preserves a separate TLS identity, and performs the same
-backed-up dispatcher migration below. No Rust/C/Go compilation is required.
-Successful optional setup enables both new units for boot and prints the Gen
-certificate/export commands. Create the Slipstream NS record as described below;
-the installer does not silently create DNS records with the Cloudflare token.
-Use normal SSH account management to create password or certificate accounts.
-
-Optional failure is reported without undoing the completed base VPN installation.
-Failed listener migration attempts rollback; interrupted migration or rollback
-errors still require the recovery instructions below. A low-memory preflight
-refuses optional installation if both available RAM and free swap are too low;
-it does not change swap, system toolchains or kernel settings automatically.
+Setup failure is reported as a failed installation step, with the existing core
+services retained. Failed listener migration attempts rollback; interrupted
+migration or rollback errors require the recovery instructions below. The memory
+preflight refuses setup if available RAM plus free swap is too low; it does not
+change swap, system toolchains or kernel settings automatically.
 
 For an existing installation, update/refresh helpers and explicitly run:
 

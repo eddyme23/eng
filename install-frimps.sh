@@ -75,6 +75,13 @@ valid_token "$cf_token" || die 'Cloudflare API token is invalid'
 
 slowdns_ns="$(ask 'SlowDNS nameserver' "ns-$domain")"
 valid_host "$slowdns_ns" || die 'SlowDNS nameserver is invalid'
+slipstream_default="${V6_SLIPSTREAM_DOMAIN:-slip-$domain}"
+if [[ -s "$state_dir/dns-dispatch-state.json" ]]; then
+  slipstream_default="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["slipDomain"])' "$state_dir/dns-dispatch-state.json")"
+fi
+slipstream_ns="$(ask 'Slipstream nameserver (separate from SlowDNS)' "$slipstream_default")"
+valid_host "$slipstream_ns" || die 'Slipstream nameserver is invalid'
+[[ "$slipstream_ns" != "$slowdns_ns" && "$slipstream_ns" != *."$slowdns_ns" && "$slowdns_ns" != *."$slipstream_ns" ]] || die 'Slipstream and SlowDNS domains must not overlap'
 shared_obfs="$(ask 'Shared Hysteria 1 / ZiVPN obfuscation' "${V6_HYSTERIA1_OBFS:-frimps-9d4a7f21}")"
 [[ "$shared_obfs" =~ ^[A-Za-z0-9._-]{1,64}$ ]] || die 'obfuscation is invalid'
 read -r -p 'ZiVPN / Hysteria 1 password (shown while typing; blank = securely generate): ' zivpn_password
@@ -207,7 +214,7 @@ bash "$script_dir/slowdns-install.sh"
 bash "$script_dir/zivpn-install.sh"
 bash "$script_dir/udp-custom-install.sh"
 bash "$script_dir/socksip-install.sh"
-if [[ ${V6_INSTALL_BHTTP:-1} == 1 ]]; then bash "$script_dir/bhttp-install.sh"; fi
+bash "$script_dir/bhttp-install.sh"
 if [[ ${V6_INSTALL_HCR:-1} == 1 ]]; then bash "$script_dir/hcr-install.sh"; fi
 if [[ ${V6_INSTALL_HCR_TLS:-1} == 1 ]]; then bash "$script_dir/hcr-tls-install.sh"; fi
 
@@ -218,6 +225,10 @@ if [[ ! -s "$state_dir/ssh-capacity.env" ]]; then
   bash "$script_dir/apply-ssh-capacity-fix.sh"
 fi
 systemctl enable --now frimps-v6-ssh-backend.service
+
+note 'Enabling BHTTP v1/v2 shared ports and Slipstream alongside SlowDNS'
+bash "$script_dir/offer-bhttp2.sh"
+bash "$script_dir/offer-slipstream.sh" "$domain" "$slowdns_ns" "$slipstream_ns"
 
 note 'Installing Xray VLESS, VMess and Trojan transports'
 bash "$script_dir/xray-install.sh"
@@ -233,7 +244,7 @@ bash "$script_dir/apply-legacy-udp-fix.sh"
 bash "$script_dir/postflight-v6.sh"
 
 required_units='ssh cron frimps-health.timer certbot.timer frimps-account-cleanup.timer frimps-v6-ssh-backend frimps-v6-dropbear frimps-v6-sshws frimps-v6-payloadgate frimps-v6-tlsmux frimps-v6-udp-routing frimps-v6-wireguard-nat frimps-openvpn-nat frimps-openvpn-udp frimps-openvpn-tcp frimps-openvpn-gateway frimps-openvpn-stunnel frimps-openvpn-bshield hysteria1-server hysteria2-server wg-quick@wg0 frimps-slowdns zivpn frimps-badvpn frimps-udp-custom frimps-socksip-network frimps-socksip nginx haproxy'
-if [[ ${V6_INSTALL_BHTTP:-1} == 1 ]]; then required_units+=' frimps-bhttp'; fi
+required_units+=' frimps-bhttp frimps-bhttp2 frimps-bhttp-mux frimps-slipstream frimps-dns-dispatch'
 if [[ ${V6_INSTALL_HCR:-1} == 1 ]]; then required_units+=' frimps-hcr'; fi
 if [[ ${V6_INSTALL_HCR_TLS:-1} == 1 ]]; then required_units+=' frimps-hcr-tls'; fi
 failed_units=()
@@ -245,12 +256,7 @@ done
 [[ ${#failed_units[@]} -eq 0 ]] || die "services failed to start: ${failed_units[*]}"
 
 printf '\nFrimps installation completed. Menu: frimps-v6-menu\n'
-printf 'Primary domain: %s\nSlowDNS NS: %s\n' "$domain" "$slowdns_ns"
-
-# Optional DNS transport after the mandatory VPN stack is fully validated.
-# Declining, EOF or optional setup failure must retain the completed core install.
-bash "$script_dir/offer-slipstream.sh" "$domain" "$slowdns_ns"
-bash "$script_dir/offer-bhttp2.sh"
+printf 'Primary domain: %s\nSlowDNS NS: %s\nSlipstream NS: %s\n' "$domain" "$slowdns_ns" "$slipstream_ns"
 
 # Default is no. This optional standalone UI never pairs remote servers or
 # enables central mode; it reuses the primary domain certificate issued above.
