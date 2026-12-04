@@ -45,12 +45,6 @@ if jq -e '.udpCustom.password | type == "string" and length > 0' "$bundle" >/dev
 elif [[ $shared != true ]]; then
   printf '  UDP Custom : renew this certificate account to provision its private UDP credential\n'
 fi
-if [[ -s "$state_dir/bhttp.env" ]]; then
-  source "$state_dir/bhttp.env"
-  ports="${BHTTP_PORTS:-${BHTTP_PORT:-}}"
-  [[ -z $ports ]] || printf '  BHTTP      : %s:%s\n' "$ipv4" "${ports// /, }"
-  [[ ! -s "$state_dir/bhttp2-state.json" ]] || printf '  BHTTP mode : v1 / v2 on the same ports\n'
-fi
 if [[ -s "$state_dir/hcr.env" ]]; then
   source "$state_dir/hcr.env"
   printf '  HCR NTLS   : %s:%s\n' "$ipv4" "${HCR_PORT:-8881}"
@@ -64,8 +58,7 @@ if [[ -r "$state_dir/service-options.env" ]]; then
   source "$state_dir/service-options.env"
   slowdns_ns="${V6_SLOWDNS_NS:-$slowdns_ns}"
 fi
-printf '  SlowDNS/DNSTT: %s:53 (UDP)\n  Tunnel NS  : %s\n' "$ipv4" "$slowdns_ns"
-if [[ -r /etc/slowdns/server.pub ]]; then printf '  DNS PUB KEY: %s\n' "$(cat /etc/slowdns/server.pub)"; fi
+python3 "$script_dir/account-protocol-details.py" --state-dir "$state_dir" --ip "$ipv4" --ns "$slowdns_ns" --auth certificate
 printf '\n  Payload HTTP:\n  GET / HTTP/1.1[crlf]Host: %s[crlf]Connection: Upgrade[crlf]Upgrade: websocket[crlf][crlf]\n' "$domain"
 printf '\n  Payload Enhanced:\n  GET / HTTP/1.1[crlf]Host: bug.com[crlf][crlf]PATCH / HTTP/1.1[crlf]Host: %s[crlf]Connection: Upgrade[crlf]Upgrade: websocket[crlf][crlf]\n' "$domain"
 if [[ $shared == true ]]; then

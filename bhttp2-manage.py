@@ -44,7 +44,9 @@ def atomic(path,data,mode=0o644):
 def owned(unit,endpoint):
     pid=run('systemctl','show',unit,'-p','MainPID','--value').stdout.strip()
     rows=run('ss','-H','-ltnp','sport = :'+endpoint.rsplit(':',1)[1]).stdout.splitlines()
-    return pid not in ('','0') and any(len(r.split())>=4 and r.split()[3]==endpoint and set(re.findall(r'pid=(\d+)',r))=={pid} for r in rows)
+    addresses={endpoint}
+    if endpoint.startswith('0.0.0.0:'):addresses.add('*:'+endpoint.rsplit(':',1)[1])
+    return pid.isdigit() and int(pid)>0 and any(len(r.split())>=4 and r.split()[3] in addresses and set(re.findall(r'pid=(\d+)',r))=={pid} for r in rows)
 def wait(unit,endpoint):
     for _ in range(30):
         if owned(unit,endpoint):return

@@ -185,7 +185,6 @@ case "$action" in
     domain="$(jq -r '.primaryDomain // empty' "$state_dir/routes.json")"
     slowdns_ns='Not configured'; [[ -r "$state_dir/service-options.env" ]] && source "$state_dir/service-options.env" && slowdns_ns="${V6_SLOWDNS_NS:-$slowdns_ns}"
     slowdns_ip="$(slowdns_public_ipv4)"
-    slowdns_pubkey="$(cat /etc/slowdns/server.pub 2>/dev/null || printf '%s' 'Not configured')"
     printf '\n%b══════════════════════════════════════════════════════════════%b\n' "$GREEN" "$NC"
     printf '                   %bACCOUNT CREATED SUCCESSFULLY%b\n' "$BOLD" "$NC"
     printf '%b══════════════════════════════════════════════════════════════%b\n' "$GREEN" "$NC"
@@ -195,15 +194,6 @@ case "$action" in
     printf '  %bExpiry%b     : %b%s%b\n' "$WHITE" "$NC" "$YELLOW" "$expiry" "$NC"
     printf '%b--------------------------------------------------------------%b\n' "$CYAN" "$NC"
     printf '  SSH Port   : 22, 143\n  Dropbear   : 143 (local)\n  SSL/TLS    : 443\n  SSL/WS     : 443\n  WebSocket  : 80, 8080, 8880, 2082, 2086\n  SlowDNS    : 53/UDP\n  UDP Custom : 50001-65535 (UDP)\n  SocksIP UDP: 1195-3999 (UDP)\n'
-    if [[ -s "$state_dir/bhttp.env" ]] && systemctl is-active --quiet frimps-bhttp.service; then
-      source "$state_dir/bhttp.env"
-      bhttp_ports="${BHTTP_PORTS:-$BHTTP_PORT}"
-      if [[ -s "$state_dir/bhttp2-state.json" ]]; then
-        printf '  BHTTP      : %s:%s (BHTTP v1/v2 client)\n' "$slowdns_ip" "${bhttp_ports// /, }"
-      else
-        printf '  BHTTP      : %s:%s (BHTTP client)\n' "$slowdns_ip" "${bhttp_ports// /, }"
-      fi
-    fi
     if [[ -s "$state_dir/hcr.env" ]] || systemctl cat frimps-hcr.service >/dev/null 2>&1; then
       HCR_PORT=8881
       if [[ -s "$state_dir/hcr.env" ]]; then
@@ -228,9 +218,7 @@ case "$action" in
     printf '  %bPayload HTTP:%b\n  %bGET / HTTP/1.1[crlf]Host: %s[crlf]Connection: Upgrade[crlf]Upgrade: websocket[crlf][crlf]%b\n\n' "$BOLD" "$NC" "$YELLOW" "$domain" "$NC"
     printf '  %bPayload Enhanced:%b\n  %bGET / HTTP/1.1[crlf]Host: bug.com[crlf][crlf]PATCH / HTTP/1.1[crlf]Host: %s[crlf]Connection: Upgrade[crlf]Upgrade: websocket[crlf][crlf]%b\n' "$BOLD" "$NC" "$YELLOW" "$domain" "$NC"
     printf '%b--------------------------------------------------------------%b\n' "$CYAN" "$NC"
-    printf '  %bSlowDNS Server%b : %b%s:53%b\n' "$WHITE" "$NC" "$YELLOW" "$slowdns_ip" "$NC"
-    printf '  %bSlowDNS NS%b     : %b%s%b\n' "$WHITE" "$NC" "$YELLOW" "$slowdns_ns" "$NC"
-    printf '  %bDNS PUB KEY%b    : %b%s%b\n' "$WHITE" "$NC" "$YELLOW" "$slowdns_pubkey" "$NC"
+    python3 "$script_dir/account-protocol-details.py" --state-dir "$state_dir" --ip "$slowdns_ip" --ns "$slowdns_ns" --auth password
     printf '%b══════════════════════════════════════════════════════════════%b\n' "$GREEN" "$NC"
     unset password hash
     ;;

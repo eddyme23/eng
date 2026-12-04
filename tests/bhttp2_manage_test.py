@@ -9,6 +9,14 @@ m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
 LINE='ExecStart=/opt/frimps-bhttp/bhttp-server --listen 0.0.0.0:90,0.0.0.0:8180,0.0.0.0:8081 --target 127.0.0.1:22 --session-timeout 180s\n'
 
 class ManagementTests(unittest.TestCase):
+ def test_ss_wildcard_normalization_keeps_strict_pid_and_private_address_checks(self):
+  for address,expected in [('0.0.0.0:90',True),('*:90',True),('127.0.0.1:90',False),('1.2.3.4:90',False)]:
+   responses=[subprocess.CompletedProcess([],0,'553\n',''),subprocess.CompletedProcess([],0,'LISTEN 0 4096 '+address+' *:* users:(("bhttp-server",pid=553,fd=3))\n','')]
+   with patch.object(m,'run',side_effect=responses):self.assertEqual(m.owned('frimps-bhttp.service','0.0.0.0:90'),expected)
+  responses=[subprocess.CompletedProcess([],0,'553\n',''),subprocess.CompletedProcess([],0,'LISTEN 0 4096 *:90 *:* users:(("other",pid=554,fd=3))\n','')]
+  with patch.object(m,'run',side_effect=responses):self.assertFalse(m.owned('frimps-bhttp.service','0.0.0.0:90'))
+  responses=[subprocess.CompletedProcess([],0,'553\n',''),subprocess.CompletedProcess([],0,'LISTEN 0 4096 *:19091 *:* users:(("bhttp-server",pid=553,fd=3))\n','')]
+  with patch.object(m,'run',side_effect=responses):self.assertFalse(m.owned('frimps-bhttp.service','127.0.0.1:19091'))
  def fixture(self,stack,path):
   for name in ('STATE','CONFIG','DROPIN','V2UNIT','MUXUNIT','BINARY','BACKEND','V1UNIT'):
    stack.enter_context(patch.object(m,name,path/name))
