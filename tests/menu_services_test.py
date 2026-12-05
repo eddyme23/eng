@@ -1,3 +1,4 @@
+import sys
 import os
 import json
 import shlex
@@ -35,7 +36,7 @@ class MenuServicesTest(unittest.TestCase):
                 self.assertIn('[07] Xray Account Management', result.stdout)
 
     def test_start_stop_status_numbered_services_dispatch(self):
-        groups=['hysteria1','slipstream','zivpn','udpcustom','bhttp1','bhttp2','bhttp']
+        groups=['hysteria1','slipstream','zivpn','udpcustom','bhttp1','bhttp2','bhttp','fastdns']
         for action in ['start','stop','status']:
             for number,group in enumerate(groups,1):
                 code=('set -u\nRED= GREEN= YELLOW= BLUE= CYAN= WHITE= BOLD= NC=\n'+self.menu_functions()
@@ -180,6 +181,7 @@ class MenuServicesTest(unittest.TestCase):
             (folder / 'service-options.env').write_bytes(b'V6_SLOWDNS_NS=ns.example.test\n')
             source = (ROOT / 'certificate-details.sh').read_text(encoding='utf-8')
             source = '\n'.join(line for line in source.splitlines() if not line.startswith('[[ $EUID'))
+            source = re.sub(r'^script_dir=.*$', 'script_dir=' + shlex.quote(ROOT.as_posix()), source, flags=re.M)
             mocks = ("export V6_STATE_DIR='" + folder.as_posix() + "'\n"
                      + r"""
 bash() { return 0; }
@@ -194,7 +196,7 @@ jq() {
 }
 set -- account1
 """)
-            result = self.run_shell(mocks + source)
+            result = self.run_shell("python3() { " + shlex.quote(Path(sys.executable).as_posix()) + ' "$@"; };\n' + mocks + source)
             self.assertEqual(result.returncode, 0, result.stderr)
             for expected in ('account1', 'example.test', '192.0.2.5', '90, 8180, 8081',
                              '8881', '8444', '50001-65535', 'ns.example.test', 'Certificate'):

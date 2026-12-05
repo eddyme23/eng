@@ -17,7 +17,7 @@ class DefaultTransportActivation(unittest.TestCase):
             (root/'routes.json').write_text('{}')
             (root/'service-options.env').write_text('V6_SLOWDNS_NS=ns.example.com\n')
             if installed:(root/'bhttp.env').write_text('installed')
-            for name in ['bhttp-install.sh','offer-bhttp2.sh','offer-slipstream.sh']:
+            for name in ['bhttp-install.sh','offer-bhttp2.sh','offer-slipstream.sh','fastdns-manage.sh']:
                 (root/name).write_bytes(('printf "CALL '+name+' %s\\n" "$*"\n'+('exit 1\n' if name==fail else '')).encode())
             source=(ROOT/'activate-default-transports.sh').read_text(encoding='utf-8')
             source=re.sub(r'^script_dir=.*$', 'script_dir="$V6_STATE_DIR"',source,flags=re.M)
@@ -37,7 +37,7 @@ class DefaultTransportActivation(unittest.TestCase):
         self.assertEqual(result.returncode,0,result.stderr)
         self.assertLess(result.stdout.index('CALL bhttp-install.sh'),result.stdout.index('CALL offer-bhttp2.sh'))
     def test_failed_transport_setup_never_reports_success(self):
-        for name in ['offer-bhttp2.sh','offer-slipstream.sh']:
+        for name in ['offer-bhttp2.sh','offer-slipstream.sh','fastdns-manage.sh']:
             result=self.activate(fail=name)
             self.assertNotEqual(result.returncode,0)
             self.assertNotIn('are active and enabled for boot',result.stdout)

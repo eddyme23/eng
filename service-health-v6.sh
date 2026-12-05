@@ -116,4 +116,8 @@ for item in 'bhttp BHTTP_PORT frimps-bhttp.service' 'hcr HCR_PORT frimps-hcr.ser
   port="${!variable:-}"
   [[ $port =~ ^[0-9]+$ ]] && check "$unit" t "$port"
 done
+if [[ -s /etc/frimps-v6/fastdns.json ]]; then
+  fastdns_port="$(jq -r '.port // empty' /etc/frimps-v6/fastdns.json)"
+  [[ $fastdns_port =~ ^[0-9]+$ ]] && check frimps-fastdns.service u "$fastdns_port"
+fi
 exit 0

@@ -48,6 +48,7 @@ EOF
     cp "$clients/$name-tcp.ovpn" "$clients/$name-tunnelguard.ovpn"
     chmod 600 "$clients/$name-"*.ovpn
     ui_success_title 'OPENVPN ACCOUNT CREATED'; ui_kv 'Host' "${V6_DOMAIN:?set V6_DOMAIN}"; ui_kv 'Username' "$name"; ui_kv 'Password' "$password"; ui_kv 'Expiry' "$expiry"; ui_rule; printf '  UDP/TCP: 1194 | SSL Direct/Payload: 8433\n  BShield WS: 80, 8080, 8880 path /openvpn\n  Universal profile: /etc/openvpn/client-template.ovpn\n'; ui_rule
+    if [[ -s "$state_dir/fastdns.json" ]]; then bash "$(dirname -- "${BASH_SOURCE[0]}")/fastdns-manage.sh" details; fi
     unset password
     echo "Per-account profiles: $clients/$name-{udp,tcp}.ovpn" ;;
   renew)
@@ -62,7 +63,7 @@ EOF
   delete) commit "$(jq --arg n "$name" 'map(select(.name != $n))' "$store")"; rm -f "$clients/$name-"*.ovpn ;;
   list) jq -r '.[] | [.name,.expiresAt] | @tsv' "$store" | ui_table NAME,EXPIRES ;;
   profile) cat "$clients/$name-${3:-udp}.ovpn" ;;
-  generator) printf '═══ OPENVPN GENERATOR DETAILS ═══\nHost: %s\nUDP/TCP: 1194\nSSL Direct / Payload: 8433\nBShield WS: 80, 8080, 8880 path /openvpn\nAuthentication: username and password\n' "${V6_DOMAIN:-$(jq -r '.primaryDomain' "$state_dir/routes.json")}" ;;
+  generator) printf '═══ OPENVPN GENERATOR DETAILS ═══\nHost: %s\nUDP/TCP: 1194\nSSL Direct / Payload: 8433\nBShield WS: 80, 8080, 8880 path /openvpn\nAuthentication: username and password\n' "${V6_DOMAIN:-$(jq -r '.primaryDomain' "$state_dir/routes.json")}"; if [[ -s "$state_dir/fastdns.json" ]]; then bash "$(dirname -- "${BASH_SOURCE[0]}")/fastdns-manage.sh" details; fi ;;
   cleanup) today="$(date -u +%F)"; mapfile -t expired < <(jq -r --arg d "$today" '.[] | select(.expiresAt < $d) | .name' "$store"); for name in "${expired[@]}"; do [[ -n "$name" ]] && "$0" delete "$name"; done; echo "Removed ${#expired[@]} expired OpenVPN account(s)." ;;
   *) die 'usage: openvpn-accounts.sh {create NAME DAYS|renew NAME DAYS|reset-password NAME|delete NAME|list|profile NAME [udp|tcp]|generator|cleanup}' ;;
 esac

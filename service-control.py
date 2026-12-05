@@ -17,6 +17,7 @@ GROUPS={
  'hysteria1':('Hysteria 1','hysteria1-server.service'),
  'zivpn':('ZiVPN','zivpn.service'),
  'udpcustom':('UDP Custom','frimps-udp-custom.service'),
+ 'fastdns':('FAST DNS','frimps-fastdns.service'),
 }
 
 def run(*args,check=True):return subprocess.run(list(args),check=check,capture_output=True,text=True)
@@ -45,7 +46,7 @@ def summary(group,state):
 def menu_status(state):
     choices=[('hysteria1','Hysteria 1'),('slipstream','Slipstream'),('zivpn','ZiVPN'),
              ('udpcustom','UDP Custom'),('bhttp1','BHTTP v1 only'),('bhttp2','BHTTP v2 only'),
-             ('bhttp','BHTTP v1/v2 and shared frontend')]
+             ('bhttp','BHTTP v1/v2 and shared frontend'),('fastdns','FAST DNS')]
     for number,(group,label) in enumerate(choices,1):
         print(str(number)+'\t'+label+'\t'+summary(group,state))
 

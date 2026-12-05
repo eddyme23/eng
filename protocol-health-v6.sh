@@ -68,6 +68,7 @@ if [[ "$mode" == '--live' ]]; then
     check_cmd timeout 10 openssl s_client -connect "127.0.0.1:$HCR_TLS_PORT" -servername "$domain" -verify_hostname "$domain" -verify_return_error -CApath /etc/ssl/certs -brief </dev/null
   fi
   check_cmd timeout 10 openssl s_client -connect "127.0.0.1:443" -servername "$domain" -brief </dev/null
+  if [[ -s "$state_dir/fastdns.json" ]]; then check_cmd bash "$script_dir/fastdns-manage.sh" audit; fi
 
 fi
 

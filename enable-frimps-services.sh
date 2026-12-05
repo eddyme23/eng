@@ -7,6 +7,7 @@ units='frimps-xray frimps-xray-cleanup.timer ssh cron certbot.timer frimps-healt
 failed_units=()
 units+=' frimps-slipstream frimps-dns-dispatch'
 units+=' frimps-bhttp2 frimps-bhttp-mux'
+units+=' frimps-fastdns'
 for unit in $units; do
   stopped_unit="$unit"; [[ $stopped_unit == *.service || $stopped_unit == *.socket || $stopped_unit == *.timer ]] || stopped_unit+=.service
   if [[ -f ${V6_STATE_DIR:-/etc/frimps-v6}/stopped-services/$stopped_unit ]]; then

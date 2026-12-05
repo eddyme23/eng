@@ -12,10 +12,11 @@ slowdns="${V6_SLOWDNS_NS:-}"
 if [[ ! -s "$state_dir/bhttp.env" ]]; then bash "$script_dir/bhttp-install.sh"; fi
 bash "$script_dir/offer-bhttp2.sh"
 bash "$script_dir/offer-slipstream.sh" "$primary" "$slowdns" "${1:-}"
-for unit in frimps-bhttp frimps-bhttp2 frimps-bhttp-mux frimps-slowdns frimps-slipstream frimps-dns-dispatch; do
+bash "$script_dir/fastdns-manage.sh" install --adopt-test
+for unit in frimps-bhttp frimps-bhttp2 frimps-bhttp-mux frimps-slowdns frimps-slipstream frimps-dns-dispatch frimps-fastdns; do
   systemctl enable --now "$unit"
   systemctl is-active --quiet "$unit"
   systemctl is-enabled --quiet "$unit"
 done
-echo 'BHTTP v1/v2 and SlowDNS/Slipstream are active and enabled for boot.'
+echo 'BHTTP v1/v2, SlowDNS/Slipstream and FAST DNS are active and enabled for boot.'
 echo 'Verify the separate Slipstream NS delegation and actual app browsing.'

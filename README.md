@@ -31,6 +31,7 @@ bash ./install-frimps.sh
 | OpenVPN Websocket | 80, 8080, 8880; path `/openvpn` |
 | OpenVPN TLS | 8433; path `/openvpn` |
 | OpenVPN | TCP/UDP 1194 |
+| [FAST DNS](FASTDNS.md), OpenVPN relay | UDP 5454; existing OpenVPN profile/account |
 | BHTTP v1 / BHTTP v2 | 90, 8081, 8180 |
 | HCR | 8881 NTLS / 8444 TLS |
 | DNSTT | UDP 53 |
