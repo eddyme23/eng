@@ -34,11 +34,31 @@ for unit in $units; do
 done
 backend_unit=/etc/systemd/system/frimps-v6-ssh-backend.service
 if [[ -e $backend_unit ]]; then grep -q '^Description=Frimps dedicated loopback OpenSSH backend$' "$backend_unit" || exit 1; fi
-[[ -z $(ss -H -ltn 'sport = :2222') ]] || { echo 'TCP 2222 is occupied; no change applied.' >&2; exit 1; }
-install -d -m 700 "$state_dir"
-install -d -m 755 /run/sshd
 config="$state_dir/sshd-backend.conf"
-cat > "$config" <<'EOF'
+reuse_backend=false
+listener="$(ss -H -ltnp 'sport = :2222')"
+if [[ -n $listener ]]; then
+ main_pid="$(systemctl show --property=MainPID --value frimps-v6-ssh-backend.service 2>/dev/null || true)"
+ backend_exec="$(systemctl show --property=ExecStart --value frimps-v6-ssh-backend.service 2>/dev/null || true)"
+ if systemctl is-active --quiet frimps-v6-ssh-backend.service \
+   && [[ -s $config ]] \
+   && grep -Fqx '# Frimps dedicated backend; never included by the administrative SSH daemon.' "$config" \
+   && grep -Fxq 'Port 2222' "$config" \
+   && grep -Fxq 'ListenAddress 127.0.0.1' "$config" \
+   && [[ $backend_exec == *"/usr/sbin/sshd -D -e -f $config"* ]] \
+   && [[ $main_pid =~ ^[1-9][0-9]*$ ]] \
+   && [[ $listener == *'127.0.0.1:2222'* && $listener == *'sshd'* && $listener == *"pid=$main_pid,"* ]]; then
+  /usr/sbin/sshd -t -f "$config"
+  reuse_backend=true
+ else
+  echo 'TCP 2222 is occupied by a listener that is not the verified Frimps backend; no change applied.' >&2
+  exit 1
+ fi
+fi
+if [[ $reuse_backend == false ]]; then
+ install -d -m 700 "$state_dir"
+ install -d -m 755 /run/sshd
+ cat > "$config" <<'EOF'
 # Frimps dedicated backend; never included by the administrative SSH daemon.
 Port 2222
 ListenAddress 127.0.0.1
@@ -65,17 +85,17 @@ ClientAliveInterval 60
 ClientAliveCountMax 3
 LogLevel INFO
 EOF
-keys=0
-for key in /etc/ssh/ssh_host_ed25519_key /etc/ssh/ssh_host_rsa_key; do
- if [[ -s $key ]]; then printf 'HostKey %s\n' "$key" >> "$config"; keys=$((keys+1)); fi
-done
-((keys > 0)) || { echo 'No existing OpenSSH host keys; no gateway change made.' >&2; exit 1; }
-chmod 600 "$config"
-if [[ -f /etc/ssh/frimps-app-policy.conf ]]; then
-  printf '\n# ENG app certificate policy include\nMatch all\nInclude /etc/ssh/frimps-app-policy.conf\n' >> "$config"
-fi
-/usr/sbin/sshd -t -f "$config"
-cat > "$backend_unit" <<EOF
+ keys=0
+ for key in /etc/ssh/ssh_host_ed25519_key /etc/ssh/ssh_host_rsa_key; do
+  if [[ -s $key ]]; then printf 'HostKey %s\n' "$key" >> "$config"; keys=$((keys+1)); fi
+ done
+ ((keys > 0)) || { echo 'No existing OpenSSH host keys; no gateway change made.' >&2; exit 1; }
+ chmod 600 "$config"
+ if [[ -f /etc/ssh/frimps-app-policy.conf ]]; then
+   printf '\n# ENG app certificate policy include\nMatch all\nInclude /etc/ssh/frimps-app-policy.conf\n' >> "$config"
+ fi
+ /usr/sbin/sshd -t -f "$config"
+ cat > "$backend_unit" <<EOF
 [Unit]
 Description=Frimps dedicated loopback OpenSSH backend
 After=network.target
@@ -91,14 +111,33 @@ LimitNOFILE=524288
 [Install]
 WantedBy=multi-user.target
 EOF
-systemd-analyze verify "$backend_unit"
-systemctl daemon-reload
-systemctl enable --now frimps-v6-ssh-backend.service
+ systemd-analyze verify "$backend_unit"
+ systemctl daemon-reload
+ if systemctl is-active --quiet frimps-v6-ssh-backend.service; then
+  systemctl restart frimps-v6-ssh-backend.service
+ else
+  systemctl enable --now frimps-v6-ssh-backend.service
+ fi
+else
+ echo 'Reusing the verified active Frimps SSH backend on 127.0.0.1:2222.'
+fi
 python3 - <<'PY_CHECK'
-import socket
-with socket.create_connection(('127.0.0.1',2222),timeout=5) as s:
- s.settimeout(5)
- if not s.recv(256).startswith(b'SSH-'): raise SystemExit('New SSH backend did not return a banner; gateway settings were not changed.')
+import socket, time
+last_error = None
+for attempt in range(15):
+ try:
+  with socket.create_connection(('127.0.0.1',2222),timeout=2) as s:
+   s.settimeout(2)
+   if s.recv(256).startswith(b'SSH-'):
+    print('Verified dedicated OpenSSH backend banner.')
+    break
+   last_error = RuntimeError('listener did not return an SSH banner')
+ except OSError as error:
+  last_error = error
+ if attempt < 14:
+  time.sleep(1)
+else:
+ raise SystemExit(f'SSH backend did not become ready after 15 attempts: {last_error}')
 PY_CHECK
 # Install tested TLS HTTP/1 routing and relay updates before switching backend.
 bash "$script_dir/apply-connection-fixes.sh"
