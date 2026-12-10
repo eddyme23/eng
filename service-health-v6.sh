@@ -120,4 +120,8 @@ if [[ -s /etc/frimps-v6/fastdns.json ]]; then
   fastdns_port="$(jq -r '.port // empty' /etc/frimps-v6/fastdns.json)"
   [[ $fastdns_port =~ ^[0-9]+$ ]] && check frimps-fastdns.service u "$fastdns_port"
 fi
+if [[ -s /etc/frimps-v6/udpx.json ]]; then
+  udpx_port="$(jq -r '.port // empty' /etc/frimps-v6/udpx.json)"
+  [[ $udpx_port =~ ^[0-9]+$ ]] && check frimps-udpx.service u "$udpx_port"
+fi
 exit 0

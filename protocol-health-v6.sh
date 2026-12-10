@@ -69,6 +69,7 @@ if [[ "$mode" == '--live' ]]; then
   fi
   check_cmd timeout 10 openssl s_client -connect "127.0.0.1:443" -servername "$domain" -brief </dev/null
   if [[ -s "$state_dir/fastdns.json" ]]; then check_cmd bash "$script_dir/fastdns-manage.sh" audit; fi
+  if [[ -s "$state_dir/udpx.json" ]]; then check_cmd bash "$script_dir/udpx-manage.sh" audit; fi
 
 fi
 
