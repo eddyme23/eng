@@ -109,10 +109,17 @@ show_ports() {
   port_row 'Hysteria 1:' '20000-50000' 'ZiVPN:' '6000-19999'
   port_row 'UDPCustom:' '50001-65535 UDP' 'SocksIP:' '1195-3999 UDP'
   port_row 'OpenVPN:' '1194 TCP/UDP' 'OVPN SSL:' '8433'
+  local fastdns_port='' udpx_port='' fastdns_display='Not installed' udpx_display='Not installed'
   if [[ -s "$state_dir/fastdns.json" ]]; then
-    local fastdns_port
     fastdns_port="$(jq -r '.port // empty' "$state_dir/fastdns.json")"
-    [[ $fastdns_port =~ ^[0-9]+$ ]] && port_row 'FAST DNS:' "$fastdns_port UDP" 'Backend:' 'OpenVPN UDP'
+    [[ $fastdns_port =~ ^[0-9]+$ ]] && fastdns_display="$fastdns_port UDP"
+  fi
+  if [[ -s "$state_dir/udpx.json" ]]; then
+    udpx_port="$(jq -r '.port // empty' "$state_dir/udpx.json")"
+    [[ $udpx_port =~ ^[0-9]+$ ]] && udpx_display="$udpx_port UDP"
+  fi
+  if [[ -n $fastdns_port || -n $udpx_port ]]; then
+    port_row 'FAST DNS:' "$fastdns_display" 'UDPx:' "$udpx_display"
   fi
   port_row 'OVPN WS:' '80,8080,8880,443 TLS' 'WireGuard:' '4000 UDP'
   if [[ -s "$state_dir/xray-settings.json" ]]; then
