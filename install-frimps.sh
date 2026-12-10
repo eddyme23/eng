@@ -99,7 +99,7 @@ DEBIAN_FRONTEND=noninteractive apt-get install -y \
   ca-certificates curl wget git jq openssl unzip tar \
   iproute2 nftables net-tools procps dnsutils cron \
   nginx haproxy dropbear-bin openssh-server openvpn easy-rsa stunnel4 \
-  nodejs npm golang-go wireguard-tools python3 \
+  nodejs npm golang-go wireguard-tools python3 python3-cryptography \
   certbot python3-certbot-dns-cloudflare
 
 download_release_asset() {
@@ -242,11 +242,12 @@ systemctl enable --now certbot.timer
 note 'Removing conflicting legacy UDP rules after service startup'
 bash "$script_dir/apply-legacy-udp-fix.sh"
 bash "$script_dir/fastdns-manage.sh" install
+bash "$script_dir/udpx-manage.sh" install
 bash "$script_dir/postflight-v6.sh"
 
 required_units='ssh cron frimps-health.timer certbot.timer frimps-account-cleanup.timer frimps-v6-ssh-backend frimps-v6-dropbear frimps-v6-sshws frimps-v6-payloadgate frimps-v6-tlsmux frimps-v6-udp-routing frimps-v6-wireguard-nat frimps-openvpn-nat frimps-openvpn-udp frimps-openvpn-tcp frimps-openvpn-gateway frimps-openvpn-stunnel frimps-openvpn-bshield hysteria1-server hysteria2-server wg-quick@wg0 frimps-slowdns zivpn frimps-badvpn frimps-udp-custom frimps-socksip-network frimps-socksip nginx haproxy'
 required_units+=' frimps-bhttp frimps-bhttp2 frimps-bhttp-mux frimps-slipstream frimps-dns-dispatch'
-required_units+=' frimps-fastdns'
+required_units+=' frimps-fastdns frimps-udpx'
 if [[ ${V6_INSTALL_HCR:-1} == 1 ]]; then required_units+=' frimps-hcr'; fi
 if [[ ${V6_INSTALL_HCR_TLS:-1} == 1 ]]; then required_units+=' frimps-hcr-tls'; fi
 failed_units=()

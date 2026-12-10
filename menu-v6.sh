@@ -150,7 +150,7 @@ wireguard_menu() {
 openvpn_menu() {
   while true; do
     clear; menu_title 'OPENVPN ACCOUNT MANAGEMENT'
-    item 1 'Create OpenVPN account'; item 2 'Renew OpenVPN account'; item 3 'Reset OpenVPN password'; item 4 'Delete OpenVPN account'; item 5 'List OpenVPN accounts'; item 6 'Show generator details'; item 7 'Show generic .ovpn profile'; item 8 'Remove expired OpenVPN accounts'; item 9 'Install optional UDPx transport'; item 10 'Show UDPx Gen details'; back_item
+    item 1 'Create OpenVPN account'; item 2 'Renew OpenVPN account'; item 3 'Reset OpenVPN password'; item 4 'Delete OpenVPN account'; item 5 'List OpenVPN accounts'; item 6 'Show generator details'; item 7 'Show generic .ovpn profile'; item 8 'Remove expired OpenVPN accounts'; item 9 'Install / verify UDPx transport'; item 10 'Show UDPx Gen details'; back_item
     read_menu_option x '  ► Option: ' || return
     case "$x" in
       1) ask_account; V6_DOMAIN="$(primary_domain)" bash "$script_dir/openvpn-accounts.sh" create "$account" "$validity"; pause ;;

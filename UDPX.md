@@ -1,6 +1,6 @@
 # UDPx confirmed-v1 (local candidate)
 
-Optional OpenVPN UDP transport. Install explicitly with `bash ./udpx-manage.sh install` after installing Debian `python3-cryptography`. Default public UDP5455 forwards to existing managed OpenVPN UDP1194. No automatic fresh-install activation. Provider/host INPUT must permit the selected port.
+Default fresh-install OpenVPN UDP transport. Install on an existing VPS with `bash ./udpx-manage.sh install` after installing Debian `python3-cryptography`. Default public UDP5455 forwards to existing managed OpenVPN UDP1194. Fresh installs install python3-cryptography and activate UDPx automatically. Existing VPS activation is available through activate-default-transports.sh or udpx-manage.sh install. Provider/host INPUT must permit the selected port.
 
 The manager checks listener ownership and native/legacy NAT conflicts, preserves OpenVPN PKI/users/subnets, and fails rather than replacing unmanaged files. `audit` validates installed state; `details` prints public Gen fields; `uninstall` backs up managed files and retains the protected server identity. Reinstall after removal requires explicit identity handling; it never silently rotates the key. Use Service Controls option09 UDPx for persistent start/stop intent. OpenVPN menu09 installs;10 exports details.
 
