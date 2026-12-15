@@ -70,9 +70,10 @@ def details(state,ip,ns,key,auth):
     print('  Tunnel NS  : '+ns)
     public=Path(key).read_text().strip() if Path(key).is_file() else ''
     print('  DNS PUB KEY: '+(public if re.fullmatch(r'[0-9a-fA-F]{64}',public) else 'Not configured'))
-    print('  VayDNS     : Same tunnel NS and DNS public key; compatible UDP/DoT client')
+    print('  VayDNS     : Same tunnel NS and DNS public key; DNSTT-compatible UDP/DoT client; TXT records')
     print('  DNS tweak  : UDP 8.8.8.8; VayDNS UDP vaydns+8.8.8.8')
     print('  DNS DoT    : VayDNS vaydns+tls://dns.google:853 (carrier resolver)')
+    print('  VayDNS mode: DNSTT compatibility required; preserve idle120s / keepalive10s')
     slip=load(state/'dns-dispatch-state.json')
     if slip.get('phase')=='active' and slip.get('slipDomain'):
         print('  Slipstream : '+ip+':53 (UDP) ['+status('frimps-slipstream.service','frimps-dns-dispatch.service')+']')

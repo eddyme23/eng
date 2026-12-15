@@ -108,6 +108,7 @@ if ((failed == 0)); then
   else
     echo '[OK] Public DNS delegation and NS IPv4 alignment passed.'
   fi
+  python3 "$script_dir/vaydns-audit.py" || echo '[WARN] VayDNS compatibility contract could not be inspected.' >&2
   echo '[INFO] Client/carrier browsing is not measured by this server audit.'
 else
   echo '[FAIL] SlowDNS server audit found a problem; inspect the failed check above.' >&2
