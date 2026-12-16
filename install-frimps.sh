@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Fresh-server Frimps installer for Debian 12. It installs the prerequisites,
-# obtains a Cloudflare DNS-01 certificate, configures every Frimps protocol,
+# obtains a Cloudflare DNS-01 certificate, configures core and selected protocols,
 # then enables all Frimps-managed services for boot.
 set -euo pipefail
 
@@ -75,6 +75,14 @@ valid_token "$cf_token" || die 'Cloudflare API token is invalid'
 
 slowdns_ns="$(ask 'SlowDNS nameserver' "ns-$domain")"
 valid_host "$slowdns_ns" || die 'SlowDNS nameserver is invalid'
+# Optional DNS/ICMP transports use the same tested explicit managers as live VPS
+# setup. DNSTT (and its VayDNS UDP/DoT compatibility) is always installed.
+source "$script_dir/fresh-transport-options.sh"
+fresh_transport_choices
+slipstream_ns=''
+masterdns_ns=''
+icmp_ip=''
+if [[ $install_slipstream == 1 ]]; then
 slipstream_default="${V6_SLIPSTREAM_DOMAIN:-slip-$domain}"
 if [[ -s "$state_dir/dns-dispatch-state.json" ]]; then
   slipstream_default="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["slipDomain"])' "$state_dir/dns-dispatch-state.json")"
@@ -82,6 +90,28 @@ fi
 slipstream_ns="$(ask 'Slipstream nameserver (separate from SlowDNS)' "$slipstream_default")"
 valid_host "$slipstream_ns" || die 'Slipstream nameserver is invalid'
 [[ "$slipstream_ns" != "$slowdns_ns" && "$slipstream_ns" != *."$slowdns_ns" && "$slowdns_ns" != *."$slipstream_ns" ]] || die 'Slipstream and SlowDNS domains must not overlap'
+fi
+if [[ $install_masterdns == 1 ]]; then
+  masterdns_default="${V6_MASTERDNS_DOMAIN:-master-$domain}"
+  if [[ -s "$state_dir/masterdns.json" ]]; then
+    masterdns_default="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["domain"])' "$state_dir/masterdns.json")"
+  fi
+  masterdns_ns="$(ask 'MasterDNS nameserver (separate delegated domain)' "$masterdns_default")"
+  valid_host "$masterdns_ns" && [[ ${#masterdns_ns} -le 100 ]] || die 'MasterDNS nameserver is invalid'
+  for existing_dns in "$slowdns_ns" "$slipstream_ns"; do
+    [[ "$masterdns_ns" != "$existing_dns" && "$masterdns_ns" != *."$existing_dns" && "$existing_dns" != *."$masterdns_ns" ]] || die 'MasterDNS domain must not overlap SlowDNS or Slipstream'
+  done
+fi
+if [[ $install_icmp == 1 ]]; then
+  icmp_default="${V6_ICMP_IP:-}"
+  if [[ -s "$state_dir/icmp.json" ]]; then
+    icmp_default="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["listen"])' "$state_dir/icmp.json")"
+  elif [[ -z $icmp_default ]] && command -v ip >/dev/null; then
+    icmp_default="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<NF;i++) if($i=="src") {print $(i+1); exit}}')"
+  fi
+  icmp_ip="$(ask 'ICMP VPS IPv4 (must be assigned locally)' "$icmp_default")"
+  [[ "$icmp_ip" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || die 'ICMP requires this VPS IPv4'
+fi
 shared_obfs="$(ask 'Shared Hysteria 1 / ZiVPN obfuscation' "${V6_HYSTERIA1_OBFS:-frimps-9d4a7f21}")"
 [[ "$shared_obfs" =~ ^[A-Za-z0-9._-]{1,64}$ ]] || die 'obfuscation is invalid'
 read -r -p 'ZiVPN / Hysteria 1 password (shown while typing; blank = securely generate): ' zivpn_password
@@ -177,6 +207,12 @@ note 'Configuring Frimps core services'
 bash "$script_dir/install-v6.sh"
 {
   printf 'V6_SLOWDNS_NS=%q\n' "$slowdns_ns"
+  printf 'V6_INSTALL_SLIPSTREAM=%q\n' "$install_slipstream"
+  printf 'V6_INSTALL_MASTERDNS=%q\n' "$install_masterdns"
+  printf 'V6_INSTALL_ICMP=%q\n' "$install_icmp"
+  printf 'V6_SLIPSTREAM_DOMAIN=%q\n' "$slipstream_ns"
+  printf 'V6_MASTERDNS_DOMAIN=%q\n' "$masterdns_ns"
+  printf 'V6_ICMP_IP=%q\n' "$icmp_ip"
   printf 'V6_HYSTERIA1_OBFS=%q\n' "$shared_obfs"
   printf 'V6_HYSTERIA2_OBFS=%q\n' "$hy2_password"
   printf 'V6_ZIVPN_OBFS=%q\n' "$shared_obfs"
@@ -226,9 +262,9 @@ if [[ ! -s "$state_dir/ssh-capacity.env" ]]; then
 fi
 systemctl enable --now frimps-v6-ssh-backend.service
 
-note 'Enabling BHTTP v1/v2 shared ports and Slipstream alongside SlowDNS'
+note 'Enabling BHTTP v1/v2 shared ports and selected optional transports'
 bash "$script_dir/offer-bhttp2.sh"
-bash "$script_dir/offer-slipstream.sh" "$domain" "$slowdns_ns" "$slipstream_ns"
+fresh_transport_apply
 
 note 'Installing Xray VLESS, VMess and Trojan transports'
 bash "$script_dir/xray-install.sh"
@@ -246,7 +282,8 @@ bash "$script_dir/udpx-manage.sh" install
 bash "$script_dir/postflight-v6.sh"
 
 required_units='ssh cron frimps-health.timer certbot.timer frimps-account-cleanup.timer frimps-v6-ssh-backend frimps-v6-dropbear frimps-v6-sshws frimps-v6-payloadgate frimps-v6-tlsmux frimps-v6-udp-routing frimps-v6-wireguard-nat frimps-openvpn-nat frimps-openvpn-udp frimps-openvpn-tcp frimps-openvpn-gateway frimps-openvpn-stunnel frimps-openvpn-bshield hysteria1-server hysteria2-server wg-quick@wg0 frimps-slowdns zivpn frimps-badvpn frimps-udp-custom frimps-socksip-network frimps-socksip nginx haproxy'
-required_units+=' frimps-bhttp frimps-bhttp2 frimps-bhttp-mux frimps-slipstream frimps-dns-dispatch'
+required_units+=' frimps-bhttp frimps-bhttp2 frimps-bhttp-mux'
+required_units+=" $(fresh_transport_units)"
 required_units+=' frimps-fastdns frimps-udpx'
 if [[ ${V6_INSTALL_HCR:-1} == 1 ]]; then required_units+=' frimps-hcr'; fi
 if [[ ${V6_INSTALL_HCR_TLS:-1} == 1 ]]; then required_units+=' frimps-hcr-tls'; fi
@@ -259,7 +296,10 @@ done
 [[ ${#failed_units[@]} -eq 0 ]] || die "services failed to start: ${failed_units[*]}"
 
 printf '\nFrimps installation completed. Menu: frimps-v6-menu\n'
-printf 'Primary domain: %s\nSlowDNS NS: %s\nSlipstream NS: %s\n' "$domain" "$slowdns_ns" "$slipstream_ns"
+printf 'Primary domain: %s\nSlowDNS NS: %s (DNSTT / VayDNS UDP and DoT)\n' "$domain" "$slowdns_ns"
+[[ $install_slipstream != 1 ]] || printf 'Slipstream NS: %s\n' "$slipstream_ns"
+[[ $install_masterdns != 1 ]] || printf 'MasterDNS NS: %s\n' "$masterdns_ns"
+[[ $install_icmp != 1 ]] || printf 'ICMP + SSH: %s\n' "$icmp_ip"
 
 # Default is no. This optional standalone UI never pairs remote servers or
 # enables central mode; it reuses the primary domain certificate issued above.

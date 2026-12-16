@@ -11,6 +11,13 @@ No upstream installer is invoked. See `masterdns-build.sh` to rebuild.
 
 ## Set up
 
+Fresh installation asks whether to enable Slipstream, MasterDNS and ICMP + SSH.
+Slipstream defaults to yes; MasterDNS and ICMP default to no. DNSTT/VayDNS
+UDP/DoT stay in the core setup. Selecting MasterDNS while skipping Slipstream
+asks for explicit agreement to enable its shared-dispatcher dependency; declining
+skips MasterDNS too. Only enabled transports ask for their domain/IP details.
+Skipping a transport does not remove an existing installation or identity.
+
 Requires the existing, healthy ENG DNSTT + Slipstream dispatcher. Set up those
 first if the VPS does not have it. MasterDNS installation refuses unknown or
 changed routing state. No new transport is silently enabled on refresh.

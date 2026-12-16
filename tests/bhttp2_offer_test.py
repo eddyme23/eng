@@ -20,5 +20,6 @@ class DefaultBhttpTests(unittest.TestCase):
  def test_fresh_setup_before_completion(self):
   source=(ROOT/'install-frimps.sh').read_text(encoding='utf-8')
   self.assertLess(source.index('bash "$script_dir/offer-bhttp2.sh"'),source.index('services failed to start:'))
-  self.assertIn('frimps-bhttp2 frimps-bhttp-mux frimps-slipstream frimps-dns-dispatch',source)
+  self.assertIn('frimps-bhttp2 frimps-bhttp-mux',source)
+  self.assertIn('$(fresh_transport_units)',source)
 if __name__=='__main__':unittest.main()

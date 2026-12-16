@@ -38,6 +38,7 @@ class DefaultSlipstreamTest(unittest.TestCase):
   result=self.setup_service(domain='new.example.com',existing='old.example.com');self.assertNotEqual(result.returncode,0);self.assertNotIn(b'SLIP_INSTALL',result.stdout)
  def test_fresh_setup_before_validation(self):
   source=(ROOT/'install-frimps.sh').read_text(encoding='utf-8')
-  self.assertLess(source.index('bash "$script_dir/offer-slipstream.sh"'),source.index('services failed to start:'))
+  self.assertLess(source.index('\nfresh_transport_apply'),source.index('services failed to start:'))
+  self.assertIn('bash "$script_dir/offer-slipstream.sh"',(ROOT/'fresh-transport-options.sh').read_text())
   self.assertIn('Slipstream nameserver (separate from SlowDNS)',source)
 if __name__=='__main__':unittest.main()
