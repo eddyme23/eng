@@ -103,14 +103,9 @@ if [[ $install_masterdns == 1 ]]; then
   done
 fi
 if [[ $install_icmp == 1 ]]; then
-  icmp_default="${V6_ICMP_IP:-}"
-  if [[ -s "$state_dir/icmp.json" ]]; then
-    icmp_default="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["listen"])' "$state_dir/icmp.json")"
-  elif [[ -z $icmp_default ]] && command -v ip >/dev/null; then
-    icmp_default="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<NF;i++) if($i=="src") {print $(i+1); exit}}')"
-  fi
-  icmp_ip="$(ask 'ICMP VPS IPv4 (must be assigned locally)' "$icmp_default")"
+  icmp_ip="$(icmp_setup_address "$state_dir")" || die 'Cannot select the local ICMP IPv4'
   [[ "$icmp_ip" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || die 'ICMP requires this VPS IPv4'
+  printf 'ICMP will use this VPS IPv4 automatically: %s\n' "$icmp_ip"
 fi
 shared_obfs="$(ask 'Shared Hysteria 1 / ZiVPN obfuscation' "${V6_HYSTERIA1_OBFS:-frimps-9d4a7f21}")"
 [[ "$shared_obfs" =~ ^[A-Za-z0-9._-]{1,64}$ ]] || die 'obfuscation is invalid'

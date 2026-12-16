@@ -62,11 +62,14 @@ restart. It does not change the unit, accounts, DNS routes, firewall or sysctls.
 Manual candidate setup (after joint client interoperability; not auto-enabled):
 
 The fresh installer also offers an ICMP enable/skip prompt, default no. If
-enabled, it asks for the VPS IPv4 and invokes this same manager; skipped ICMP
+enabled, it automatically uses the detected VPS IPv4 and invokes this same
+manager; skipped ICMP
 is excluded from the fresh installer required-service checks. Existing SSH
 accounts, DNS services, firewall policy and sysctls are retained.
-Main menu 15, option 03 sets up skipped ICMP later; it detects/suggests the local
-IPv4 and asks before installation. Option 05 shows its Gen details afterward.
+Main menu 15, option 03 sets up skipped ICMP later using the same automatic
+IPv4 detection as the menu header. No address entry is requested. Existing
+ICMP installations keep their saved address; failed detection stops setup.
+Option 05 shows its Gen details afterward.
 
 ```bash
 bash ./icmp-manage.sh install --listen VPS_LOCAL_PUBLIC_IPV4

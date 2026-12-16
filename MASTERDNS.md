@@ -15,7 +15,8 @@ Fresh installation asks whether to enable Slipstream, MasterDNS and ICMP + SSH.
 Slipstream defaults to yes; MasterDNS and ICMP default to no. DNSTT/VayDNS
 UDP/DoT stay in the core setup. Selecting MasterDNS while skipping Slipstream
 asks for explicit agreement to enable its shared-dispatcher dependency; declining
-skips MasterDNS too. Only enabled transports ask for their domain/IP details.
+skips MasterDNS too. Only enabled DNS transports ask for domain details; ICMP
+automatically uses the detected VPS IPv4, or its existing saved address.
 Skipping a transport does not remove an existing installation or identity.
 To enable it later, use main menu 15 (Optional protocol setup): set up Slipstream
 first if needed, then open MasterDNS setup. Main menu 14 remains available too.

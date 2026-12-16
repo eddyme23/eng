@@ -18,7 +18,8 @@ class OptionalMenu(unittest.TestCase):
             folder = Path(temp)
             if installed:
                 (folder / 'dns-dispatch-state.json').write_text('{}')
-            code = ('set -u\nRED= GREEN= YELLOW= BLUE= CYAN= WHITE= BOLD= NC=\n' + functions +
+            helpers = 'source "' + (ROOT / 'fresh-transport-options.sh').as_posix() + '"\n'
+            code = ('set -u\n' + helpers + 'RED= GREEN= YELLOW= BLUE= CYAN= WHITE= BOLD= NC=\n' + functions +
                     '\nscript_dir=/fixture; state_dir="$TEST_STATE"; clear() { :; }; pause() { :; }; '
                     'primary_domain() { echo fr.example.test; }; '
                     'load_service_options() { V6_SLOWDNS_NS=ns.example.test; }; '
@@ -50,7 +51,7 @@ class OptionalMenu(unittest.TestCase):
         self.assertNotIn('slowdns-install.sh', result.stdout)
 
     def test_cancel_and_missing_configuration_never_installs(self):
-        for answer in ('1\nn\n0\n', '3\n0\n0\n', '3\n192.0.2.1\nn\n0\n'):
+        for answer in ('1\nn\n0\n', '3\nn\n0\n', '3\n0\n0\n'):
             result = self.run_menu(answer)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertNotIn('CALL ', result.stdout)
@@ -58,11 +59,17 @@ class OptionalMenu(unittest.TestCase):
         self.assertNotIn('CALL ', result.stdout)
         self.assertIn('Configure the existing', result.stdout)
 
-    def test_icmp_explicit_and_detected_ip(self):
-        for answer in ('3\n192.0.2.1\ny\n0\n', '3\n\ny\n0\n'):
-            result = self.run_menu(answer)
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertIn('CALL /fixture/icmp-manage.sh install --listen 192.0.2.1', result.stdout)
+    def test_icmp_uses_detected_ip_without_an_address_prompt(self):
+        result = self.run_menu('3\ny\n0\n')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('CALL /fixture/icmp-manage.sh install --listen 192.0.2.1', result.stdout)
+        self.assertIn('IPv4 automatically: 192.0.2.1', result.stdout)
+
+    def test_icmp_detection_failure_returns_without_install(self):
+        result = self.run_menu('3\n0\n', 'ip() { return 1; };')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn('CALL ', result.stdout)
+        self.assertIn('no setup performed', result.stdout)
 
     def test_masterdns_dependency_and_existing_submenu(self):
         result = self.run_menu('2\n0\n')

@@ -1,5 +1,25 @@
 #!/usr/bin/env bash
 # Sourced by the fresh installer. Skipping a transport never stops/removes one.
+detected_vps_ipv4() {
+  local address
+  address="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<NF;i++) if($i=="src") {print $(i+1); exit}}')" || address=''
+  if [[ -z $address ]]; then
+    address="$(ip -4 -o addr show scope global 2>/dev/null | awk 'NR==1 {split($4,a,"/"); print a[1]}')" || address=''
+  fi
+  [[ -n $address ]] || { echo 'Cannot detect this VPS IPv4; check its local network configuration.' >&2; return 1; }
+  printf '%s' "$address"
+}
+
+icmp_setup_address() {
+  local state="$1"
+  if [[ -s "$state/icmp.json" ]]; then
+    # Never silently change the address of an existing ICMP installation.
+    python3 -c 'import ipaddress,json,sys; print(ipaddress.IPv4Address(json.load(open(sys.argv[1]))["listen"]))' "$state/icmp.json"
+  else
+    detected_vps_ipv4
+  fi
+}
+
 fresh_transport_choice() {
   local label="$1" default="$2" answer
   while true; do

@@ -8,6 +8,7 @@ set -uo pipefail
 script_path="$(readlink -f -- "${BASH_SOURCE[0]}")"
 script_dir="$(cd -- "$(dirname -- "$script_path")" && pwd)"
 state_dir="${V6_STATE_DIR:-/etc/frimps-v6}"
+source "$script_dir/fresh-transport-options.sh"
 
 # GF visual language, kept terminal-safe: colour is disabled when output is
 # redirected so account links and scripts remain clean plain text.
@@ -103,8 +104,7 @@ show_dns_transport_ports() {
 
 show_ports() {
   local server_ip os_name arch cores now ram cpu buffer idle idle2 total total2 work
-  server_ip="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i == "src") {print $(i+1); exit}}')"
-  [[ -n "$server_ip" ]] || server_ip="$(ip -4 -o addr show scope global 2>/dev/null | awk 'NR==1 {split($4,a,"/"); print a[1]}')"
+  server_ip="$(detected_vps_ipv4 2>/dev/null)"
   server_ip="${server_ip:-Not detected}"
   os_name="$(. /etc/os-release 2>/dev/null; printf '%s %s' "${ID:-Linux}" "${VERSION_ID:-}")"
   os_name="${os_name^^}"; arch="$(uname -m)"; cores="$(nproc 2>/dev/null || echo '?')"; now="$(date -u '+%H:%M GMT')"
@@ -383,17 +383,9 @@ setup_slipstream_later() {
 }
 
 setup_icmp_later() {
-  local address default_address confirm
-  default_address=''
-  if [[ -s "$state_dir/icmp.json" ]]; then
-    default_address="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["listen"])' "$state_dir/icmp.json")" || return 1
-  elif command -v ip >/dev/null; then
-    default_address="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<NF;i++) if($i=="src") {print $(i+1); exit}}')"
-  fi
-  read -r -p "This VPS IPv4${default_address:+ [$default_address]} (0 = Back): " address || return
-  [[ $address != 0 ]] || return 0
-  address="${address:-$default_address}"
-  [[ -n $address ]] || { echo 'Enter the IPv4 assigned to this VPS.'; return 1; }
+  local address confirm
+  address="$(icmp_setup_address "$state_dir")" || { echo 'Cannot determine the ICMP IPv4; no setup performed.'; return 1; }
+  echo "ICMP will use this VPS IPv4 automatically: $address"
   echo 'ICMP uses existing SSH accounts. No domain or public TCP/UDP port is required.'
   read -r -p 'Set up ICMP + SSH now? [y/N] ' confirm || return
   [[ $confirm =~ ^[Yy]$ ]] || return 0

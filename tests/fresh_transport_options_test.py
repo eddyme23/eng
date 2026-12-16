@@ -1,9 +1,11 @@
 import itertools
+import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -42,6 +44,31 @@ class FreshOptions(unittest.TestCase):
         result = self.shell('fresh_transport_choices\necho READY_TO_INSTALL')
         self.assertNotEqual(result.returncode, 0)
         self.assertNotIn('READY_TO_INSTALL', result.stdout)
+
+    def test_detected_icmp_ip_and_interface_fallback_need_no_input(self):
+        result = self.shell('ip() { echo "1.1.1.1 dev eth0 src 192.0.2.1"; }; icmp_setup_address /missing-state')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, '192.0.2.1')
+        result = self.shell('ip() { if [[ $2 == route ]]; then return 1; else echo "2: eth0 inet 192.0.2.2/24 scope global eth0"; fi; }; icmp_setup_address /missing-state')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, '192.0.2.2')
+        result = self.shell('ip() { return 1; }; icmp_setup_address /missing-state')
+        self.assertNotEqual(result.returncode, 0)
+
+    def test_existing_icmp_address_is_preserved_or_rejected_without_guessing(self):
+        with tempfile.TemporaryDirectory() as folder:
+            state = Path(folder)
+            path = state / 'icmp.json'
+            path.write_text(json.dumps({'listen': '192.0.2.10'}))
+            code = 'python3() { "$TEST_PYTHON" "$@"; }; ip() { echo ROUTE_MUST_NOT_BE_USED >&2; return 1; }; icmp_setup_address "$TEST_STATE"'
+            env = dict(TEST_STATE=state.as_posix(), TEST_PYTHON=Path(sys.executable).as_posix())
+            result = self.shell(code, extra=env)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.strip(), '192.0.2.10')
+            path.write_text('{broken')
+            result = self.shell(code, extra=env)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertNotIn('ROUTE_MUST_NOT_BE_USED', result.stderr)
 
     def test_blank_defaults_and_saved_skip_choices(self):
         code = 'fresh_transport_choices\nprintf "CHOICES %s %s %s\\n" "$install_slipstream" "$install_masterdns" "$install_icmp"'
@@ -96,6 +123,8 @@ class FreshOptions(unittest.TestCase):
         self.assertNotIn('frimps-slipstream', required)
         for option in ('V6_INSTALL_SLIPSTREAM', 'V6_INSTALL_MASTERDNS', 'V6_INSTALL_ICMP'):
             self.assertIn("printf '" + option + '=%q', source)
+        self.assertIn('icmp_ip="$(icmp_setup_address "$state_dir")"', source)
+        self.assertNotIn("ask 'ICMP VPS IPv4", source)
 
 
 if __name__ == '__main__':
