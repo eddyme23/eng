@@ -15,6 +15,40 @@ JQ = shutil.which("jq") or (str(ROOT.parent / "test-bin/jq.exe") if (ROOT.parent
 
 @unittest.skipUnless(BASH, "bash required")
 class MenuServicesTest(unittest.TestCase):
+    @unittest.skipUnless(JQ, 'jq required')
+    def test_dns_port_summary_tracks_installed_and_skipped_transports(self):
+        with tempfile.TemporaryDirectory() as folder:
+            state = Path(folder)
+            code = ('set -u\nRED= GREEN= YELLOW= BLUE= CYAN= WHITE= BOLD= NC=\n' + self.menu_functions()
+                    + '\nstate_dir=' + shlex.quote(state.as_posix()) + '; '
+                    + 'jq() { ' + shlex.quote(Path(JQ).as_posix()) + ' "$@"; }; show_dns_transport_ports')
+            result = self.run_shell(code)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.count('Not installed'), 3)
+            records = {'dns-dispatch-state.json': {'phase': 'active', 'slipDomain': 'slip.example.test'},
+                       'masterdns.json': {'owner': 'eng-masterdns', 'phase': 'active'},
+                       'icmp.json': {'owner': 'eng-eic1'}}
+            for name, record in records.items():
+                (state / name).write_text(json.dumps(record))
+            result = self.run_shell(code)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertNotIn('Not installed', result.stdout)
+            self.assertEqual(result.stdout.count('53 UDP (shared)'), 2)
+            self.assertIn('ICMP Echo (no port)', result.stdout)
+            self.assertIn('DoT TCP853 is at the resolver', result.stdout)
+            (state / 'masterdns.json').write_text('{"phase":"preparing"}')
+            (state / 'icmp.json').write_text('{broken')
+            result = self.run_shell(code)
+            self.assertEqual(result.stdout.count('Not installed'), 2)
+
+    def test_icmp_log_option_uses_owned_service_handler(self):
+        code = ('set -u\nRED= GREEN= YELLOW= BLUE= CYAN= WHITE= BOLD= NC=\n' + self.menu_functions()
+                + '\nscript_dir=/fixture; clear() { :; }; pause() { :; }; '
+                + 'bash() { printf "CALL %s\\n" "$*"; }; protocol_logs_menu')
+        result = self.run_shell(code, '16\n00\n')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('CALL /fixture/maintenance-v6.sh logs icmp', result.stdout)
+
     def test_main_menu_xray_is_seven_and_shifted_actions_still_dispatch(self):
         source = (ROOT / 'menu-v6.sh').read_text(encoding='utf-8')
         main = source[source.rindex('\nwhile true; do'):]
