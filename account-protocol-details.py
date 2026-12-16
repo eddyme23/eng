@@ -1,13 +1,78 @@
 #!/usr/bin/env python3
-"""Read-only, shared DNS/Slipstream/BHTTP details for SSH account summaries."""
+"""Read-only transport/Gen details shared by SSH password and certificate accounts."""
 import argparse
+import contextlib
 import hashlib
+import importlib.util
+import io
+import ipaddress
 import json
 from pathlib import Path
 import re
 import shlex
 import ssl
 import subprocess
+
+ROOT = Path(__file__).resolve().parent
+
+
+def protocol_manager(kind, state):
+    spec = importlib.util.spec_from_file_location('account_' + kind, ROOT / (kind + '-manage.py'))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    module.STATE = Path(state) / (kind + '.json')
+    if kind == 'masterdns':
+        module.KEY = Path(state) / 'masterdns.key'
+    return module
+
+
+def protocol_profile(kind, state):
+    # Reuse each manager's ownership/hash/key/actual-SSH22-pin checks. Export is
+    # read-only; never install/start a service while displaying account details.
+    module = protocol_manager(kind, state)
+    output = io.StringIO()
+    with contextlib.redirect_stdout(output):
+        module.export()
+    field = 'MasterDnsProfile' if kind == 'masterdns' else 'IcmpProfile'
+    profile = json.loads(json.loads(output.getvalue())['genServerTemplate'][field])
+    if not re.fullmatch(r'SHA256:[A-Za-z0-9+/]{43}', profile['sshHostKeyPin']):
+        raise ValueError('Invalid SSH host fingerprint')
+    if kind == 'masterdns':
+        if profile.get('encryptionMethod') != 5 or not re.fullmatch(r'[0-9a-fA-F]{32}', profile['encryptionKey']):
+            raise ValueError('Invalid MasterDNS transport method/key')
+        profile['domain'] = module.domain(profile['domain'])
+    else:
+        profile['server'] = str(ipaddress.IPv4Address(profile['server']))
+    return profile
+
+
+def additional_gen_details(state, auth):
+    for kind, label in (('masterdns', 'MasterDNS'), ('icmp', 'ICMP + SSH')):
+        if not (state / (kind + '.json')).exists():
+            print('  ' + label + ' : Not configured')
+            continue
+        try:
+            profile = protocol_profile(kind, state)
+        except (ValueError, OSError, KeyError, TypeError, AttributeError, subprocess.SubprocessError):
+            print('  ' + label + ' : Gen details unavailable or configuration/pin mismatch; run bash ./' + kind + '-manage.sh audit')
+            continue
+        units = ('frimps-masterdns.service', 'frimps-dns-dispatch.service') if kind == 'masterdns' else ('frimps-icmp.service',)
+        print('\n  ' + label + ' Gen details [' + status(*units) + ']:')
+        if kind == 'masterdns':
+            print('  Tunnel domain : ' + profile['domain'])
+            print('  Encryption    : AES-256-GCM (method 5; Gen sets this automatically)')
+            print('  Transport key : ' + profile['encryptionKey'])
+            print('  Keep the MasterDNS transport key private.')
+            print('  DNS resolvers : 8.8.8.8:53 1.1.1.1:53')
+        else:
+            print('  Server IPv4   : ' + profile['server'])
+            print('  Transport     : ICMP Echo (no TCP/UDP port)')
+        print('  SSH host pin  : ' + profile['sshHostKeyPin'])
+        if auth == 'certificate':
+            print('  Gen auth      : Same SSH certificate bundle; retain root certificate/CA/host policy and leave profile password empty.')
+        else:
+            print('  Gen auth      : Same SSH username and password shown above.')
+        print()
 
 def load(path):
     if not path.exists():return {}
@@ -89,6 +154,7 @@ def details(state,ip,ns,key,auth):
             print(certificate)
             print('  Copy the complete BEGIN/END CERTIFICATE block into Gen.\n')
     else:print('  Slipstream : '+('Setup incomplete; inspect dns-dispatch.sh audit' if slip else 'Not configured'))
+    additional_gen_details(state, auth)
     print('  Endpoints show configuration/service state; client browsing still requires verification.')
 
 def main():

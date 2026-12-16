@@ -63,6 +63,9 @@ Backups contain secrets: keep them root-only.
 ## Gen
 
 The export is SECRET: it contains the shared transport key, not a public key.
+SSH password-account creation and certificate-account details also display the
+validated MasterDNS domain, transport key, SSH pin and resolver values for Gen.
+Treat that account output as private. No SSH private key is added to it.
 Keep it private and import the `MasterDnsProfile` into the matching TG Gen.
 It is a JSON string with `domain`, `encryptionMethod:5`, `encryptionKey`,
 `sshHostKeyPin`, `user`, `password`. The encryption key is exactly 32 ASCII

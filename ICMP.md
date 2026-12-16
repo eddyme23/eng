@@ -102,6 +102,10 @@ certificate revocation.
 Gen export uses family `icmp` / Mode18 / runtime95 with protected `IcmpProfile` JSON
 string `{server,sshHostKeyPin,user,password}`. Root SSH certificate policy remains
 authoritative, with empty password. No separate SSH accounts are created.
+SSH password-account output and certificate-account details show the configured
+ICMP server IPv4 and verified SSH host pin for Gen. No TCP/UDP port is needed.
+Password accounts reuse the displayed SSH credentials; certificate accounts
+reuse the existing bundle and leave the profile password empty.
 
 The user applied the window update to the France VPS and its managed-service
 audit passed. App chat subsequently reported TG Wi-Fi/mobile handovers creating

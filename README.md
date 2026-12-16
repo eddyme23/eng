@@ -59,4 +59,9 @@ setup**. It offers Slipstream, MasterDNS and ICMP setup plus Gen details. Existi
 main-menu numbers are preserved, including MasterDNS details at 14. Use Service
 Controls for already installed services that were stopped.
 
+SSH password and certificate account summaries include configured MasterDNS and
+ICMP Gen details. MasterDNS output includes its secret transport key; keep the
+account output private. Unconfigured or invalid transports are not advertised
+with usable credentials.
+
 Experimental ICMP + existing SSH: [local EIC1 testing and explicit service setup](ICMP.md). No automatic activation, DNS routing or firewall changes.
