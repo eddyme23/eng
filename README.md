@@ -46,3 +46,7 @@ bash ./install-frimps.sh
 | BadVPN | 7300 |
 
 Menu: `frimps-v6-menu` or `menu`.
+
+MasterDNS + existing SSH: [setup, private Gen export and rollback](MASTERDNS.md). Explicit setup adds one dedicated zone to the existing DNSTT/Slipstream dispatcher; VayDNS stays UDP/DoT only.
+
+Experimental ICMP + existing SSH: [local EIC1 testing and explicit service setup](ICMP.md). No automatic activation, DNS routing or firewall changes.

@@ -180,6 +180,8 @@ def audit_record(record, streams=True):
 
 
 def rollback(backup, internal=False):
+    if Path('/etc/frimps-v6/masterdns.json').exists():
+        raise ValueError('Roll back MasterDNS with masterdns-manage.sh before removing its underlying dispatcher.')
     backup = Path(backup).resolve(strict=True)
     if BACKUPS.resolve() not in backup.parents:
         raise ValueError('Rollback must name a managed dispatcher backup.')

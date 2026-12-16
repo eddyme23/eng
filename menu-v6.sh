@@ -271,13 +271,13 @@ service_state_menu() {
     else
       item 1 'Hysteria 1 [Unknown]'; item 2 'Slipstream [Unknown]'; item 3 'ZiVPN [Unknown]'; item 4 'UDP Custom [Unknown]'
       item 5 'BHTTP v1 only [Unknown]'; item 6 'BHTTP v2 only [Unknown]'; item 7 'BHTTP v1/v2 and shared frontend [Unknown]'
-      item 8 'FAST DNS [Unknown]'; item 9 'UDPx [Unknown]'
+      item 8 'FAST DNS [Unknown]'; item 9 'UDPx [Unknown]'; item 10 'MasterDNS [Unknown]'; item 11 'ICMP + SSH experimental [Unknown]'
     fi
     back_item
     read_menu_option selected '  ► Select service: ' || return
     case "$selected" in
       1) group=hysteria1;; 2) group=slipstream;; 3) group=zivpn;; 4) group=udpcustom;;
-      5) group=bhttp1;; 6) group=bhttp2;; 7) group=bhttp;; 8) group=fastdns;; 9) group=udpx;; 0) return;; *) echo 'Invalid option.'; continue;;
+      5) group=bhttp1;; 6) group=bhttp2;; 7) group=bhttp;; 8) group=fastdns;; 9) group=udpx;; 10) group=masterdns;; 11) group=icmp;; 0) return;; *) echo 'Invalid option.'; continue;;
     esac
     if [[ $action == stop ]]; then echo 'Stopping disconnects this protocol. Accounts and settings are retained.'; fi
     python3 "$script_dir/service-control.py" "$action" "$group"
@@ -288,10 +288,10 @@ service_state_menu() {
 protocol_logs_menu() {
   while true; do
     clear; menu_title 'PROTOCOL LOGS (LAST 100 LINES)'
-    item 1 'SSH bridge'; item 2 'OpenVPN transports'; item 3 'Hysteria 1'; item 4 'Hysteria 2'; item 5 'WireGuard'; item 6 'ZiVPN'; item 7 'SlowDNS'; item 8 'UDP Custom / BadVPN'; item 9 'SocksIP UDP'; item 10 'HCR NTLS / TLS'; item 11 'BHTTP'; item 12 'Xray'; item 13 'FAST DNS'; item 14 'UDPx'; back_item
+    item 1 'SSH bridge'; item 2 'OpenVPN transports'; item 3 'Hysteria 1'; item 4 'Hysteria 2'; item 5 'WireGuard'; item 6 'ZiVPN'; item 7 'SlowDNS'; item 8 'UDP Custom / BadVPN'; item 9 'SocksIP UDP'; item 10 'HCR NTLS / TLS'; item 11 'BHTTP'; item 12 'Xray'; item 13 'FAST DNS'; item 14 'UDPx'; item 15 'MasterDNS'; back_item
     read_menu_option x '  ► Option: ' || return
     case "$x" in
-      1) bash "$script_dir/maintenance-v6.sh" logs ssh; pause;; 2) bash "$script_dir/maintenance-v6.sh" logs openvpn; pause;; 3) bash "$script_dir/maintenance-v6.sh" logs hysteria1; pause;; 4) bash "$script_dir/maintenance-v6.sh" logs hysteria2; pause;; 5) bash "$script_dir/maintenance-v6.sh" logs wireguard; pause;; 6) bash "$script_dir/maintenance-v6.sh" logs zivpn; pause;; 7) bash "$script_dir/maintenance-v6.sh" logs slowdns; pause;; 8) bash "$script_dir/maintenance-v6.sh" logs udpcustom; pause;; 9) bash "$script_dir/maintenance-v6.sh" logs socksip; pause;; 10) bash "$script_dir/maintenance-v6.sh" logs hcr; pause;; 11) bash "$script_dir/maintenance-v6.sh" logs bhttp; pause;; 12) bash "$script_dir/maintenance-v6.sh" logs xray; pause;; 13) bash "$script_dir/maintenance-v6.sh" logs fastdns; pause;; 14) bash "$script_dir/maintenance-v6.sh" logs udpx; pause;; 0) return;; *) printf '%bInvalid option.%b\n' "$RED" "$NC"; sleep 1;;
+      1) bash "$script_dir/maintenance-v6.sh" logs ssh; pause;; 2) bash "$script_dir/maintenance-v6.sh" logs openvpn; pause;; 3) bash "$script_dir/maintenance-v6.sh" logs hysteria1; pause;; 4) bash "$script_dir/maintenance-v6.sh" logs hysteria2; pause;; 5) bash "$script_dir/maintenance-v6.sh" logs wireguard; pause;; 6) bash "$script_dir/maintenance-v6.sh" logs zivpn; pause;; 7) bash "$script_dir/maintenance-v6.sh" logs slowdns; pause;; 8) bash "$script_dir/maintenance-v6.sh" logs udpcustom; pause;; 9) bash "$script_dir/maintenance-v6.sh" logs socksip; pause;; 10) bash "$script_dir/maintenance-v6.sh" logs hcr; pause;; 11) bash "$script_dir/maintenance-v6.sh" logs bhttp; pause;; 12) bash "$script_dir/maintenance-v6.sh" logs xray; pause;; 13) bash "$script_dir/maintenance-v6.sh" logs fastdns; pause;; 14) bash "$script_dir/maintenance-v6.sh" logs udpx; pause;; 15) bash "$script_dir/maintenance-v6.sh" logs masterdns; pause;; 0) return;; *) printf '%bInvalid option.%b\n' "$RED" "$NC"; sleep 1;;
     esac
   done
 }
@@ -327,6 +327,25 @@ app_cert_menu() {
   done
 }
 
+masterdns_menu() {
+  local action zone confirm
+  while true; do
+    clear; menu_title 'MASTERDNS (EXISTING SSH ACCOUNTS)'
+    item 1 'Set up dedicated MasterDNS domain'; item 2 'Export private Gen details'
+    item 3 'Audit MasterDNS and existing DNS tunnels'; back_item
+    read_menu_option action '  ► Option: ' || return
+    case "$action" in
+      1) read -r -p 'Dedicated MasterDNS domain: ' zone
+         echo 'Adds one dispatcher route; the frontend briefly restarts. Existing accounts and tunnel identities are retained.'
+         read -r -p 'Apply now? [y/N] ' confirm
+         [[ $confirm =~ ^[Yy]$ ]] && bash "$script_dir/masterdns-manage.sh" install --domain "$zone"; pause ;;
+      2) bash "$script_dir/masterdns-manage.sh" export; pause ;;
+      3) bash "$script_dir/masterdns-manage.sh" audit; pause ;;
+      0) return ;; *) echo 'Invalid option.' ;;
+    esac
+  done
+}
+
 while true; do
   load_runtime
   clear
@@ -345,6 +364,7 @@ while true; do
   item 11 'System Utilities (BBR / Netflix)'
   item 12 'Advanced Settings (domain / obfuscation)'
   item 13 'Reboot Server'
+  item 14 'MasterDNS setup / Gen details'
   printf '  [%b00%b] %bExit%b\n' "$RED" "$NC" "$BOLD" "$NC"
   echo
   read_menu_option choice '  ► Select an option: ' || exit 0
@@ -362,6 +382,7 @@ while true; do
     11) utilities_menu ;;
     12) settings_menu ;;
     13) read -r -p 'Reboot server now? [y/N] ' confirm; [[ "$confirm" =~ ^[Yy]$ ]] && reboot ;;
+    14) masterdns_menu ;;
     0) exit 0 ;;
     *) echo 'Invalid option.'; sleep 1 ;;
   esac

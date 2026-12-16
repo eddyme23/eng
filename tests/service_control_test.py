@@ -26,7 +26,7 @@ class ServiceControlTest(unittest.TestCase):
             return types.SimpleNamespace(returncode=rc,stdout='active' if self.active else 'inactive')
         p=patch.object(m,'run',side_effect=run);p.start();self.addCleanup(p.stop)
     def test_each_requested_service_stop_start_preserves_others(self):
-        for key in ['hysteria1','slipstream','zivpn','udpcustom','bhttp1','bhttp2']:
+        for key in ['hysteria1','slipstream','zivpn','udpcustom','bhttp1','bhttp2','masterdns','icmp']:
             self.calls.clear();self.active=True
             m.control('stop',key,self.state)
             unit=m.GROUPS[key][1];marker=self.state/'stopped-services'/unit

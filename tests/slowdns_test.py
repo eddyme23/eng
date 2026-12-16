@@ -20,6 +20,7 @@ class SlowdnsKeysTest(unittest.TestCase):
                 (keys / name).write_text(value, encoding="ascii")
             generator = base / "generator.sh"
             generator.write_bytes(b'#!/usr/bin/env bash\nset -eu\n[[ $1 == -gen-key && $2 == -privkey-file && $4 == -pubkey-file ]]\nprintf "%064d\\n" 1 > "$3"\nprintf "%064d\\n" 2 > "$5"\necho GENERATED\n')
+            generator.chmod(0o700)
             runner = ROOT / "slowdns-keys.sh"
             if os.name == "nt":
                 # Windows ACLs cannot implement the Debian install/chmod modes.

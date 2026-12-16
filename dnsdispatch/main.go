@@ -94,8 +94,8 @@ func validate(c *Config) error {
 	if e != nil || a.IP == nil || a.IP.To4() == nil || a.IP.IsUnspecified() || a.Port < 1 {
 		return errors.New("specific IPv4 listener required")
 	}
-	if len(c.Routes) != 2 {
-		return errors.New("exactly two managed domains required")
+	if len(c.Routes) < 2 || len(c.Routes) > 3 {
+		return errors.New("two or three managed domains required")
 	}
 	for i := range c.Routes {
 		r := &c.Routes[i]

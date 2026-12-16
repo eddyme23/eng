@@ -36,7 +36,7 @@ class MenuServicesTest(unittest.TestCase):
                 self.assertIn('[07] Xray Account Management', result.stdout)
 
     def test_start_stop_status_numbered_services_dispatch(self):
-        groups=['hysteria1','slipstream','zivpn','udpcustom','bhttp1','bhttp2','bhttp','fastdns']
+        groups=['hysteria1','slipstream','zivpn','udpcustom','bhttp1','bhttp2','bhttp','fastdns','udpx','masterdns','icmp']
         for action in ['start','stop','status']:
             for number,group in enumerate(groups,1):
                 code=('set -u\nRED= GREEN= YELLOW= BLUE= CYAN= WHITE= BOLD= NC=\n'+self.menu_functions()

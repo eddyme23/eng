@@ -1,0 +1,12 @@
+{
+  "commit": "7198b45b86c7def2e226e41bcca3eca8ca2ea502",
+  "archiveSHA256": "64eecdc8d989ff8e8f4ba2131b728ffa747520d6c3e9c15ebabc905e17702459",
+  "files": {
+    "masterdns-server": "a67917176b5e2d2e001a752d5dfc35dbaa54199e957271f98fdbdc5dbe2abd6d",
+    "masterdns-client": "2e7a19cc7bf0adcc92ccda52a13ff25434c8501cc3790ba363411a45eea68c30",
+    "frimps-dns-dispatch": "4edd35b40324f42732692cb83ac39a62766b3ae30eb345e10f2cc348b19974e0",
+    "LICENSE.txt": "be7eb5388e7996a5df273a5a6f0a4d6b31a8ef22a51dc24cdde3ab3a417245fe",
+    "THIRD_PARTY_NOTICES.txt": "3a4e42caf074d651ca8849629f96c851db0c0b2f15a4388277192b55ba92f86d",
+    "BUILD.txt": "addcc27305d28188438595806a82610410afd39720398de4888361358a3db0c1"
+  }
+}

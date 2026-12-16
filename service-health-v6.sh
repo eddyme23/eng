@@ -44,8 +44,9 @@ check() {
     frimps-bhttp.service|frimps-bhttp2.service|frimps-bhttp-mux.service)
       if [[ -s /etc/frimps-v6/bhttp2-state.json ]] && grep -q '"phase": "preparing"' /etc/frimps-v6/bhttp2-state.json; then return 0; fi
       ;;
-    frimps-slowdns.service|frimps-slipstream.service|frimps-dns-dispatch.service)
+    frimps-slowdns.service|frimps-slipstream.service|frimps-dns-dispatch.service|frimps-masterdns.service)
       if [[ -s /etc/frimps-v6/dns-dispatch-state.json ]] && grep -q '"phase": "preparing"' /etc/frimps-v6/dns-dispatch-state.json; then return 0; fi
+      if [[ -s /etc/frimps-v6/masterdns.json ]] && grep -q '"phase": "preparing"' /etc/frimps-v6/masterdns.json; then return 0; fi
       ;;
   esac
   # Deliberately disabled/absent services must remain disabled.
@@ -124,4 +125,5 @@ if [[ -s /etc/frimps-v6/udpx.json ]]; then
   udpx_port="$(jq -r '.port // empty' /etc/frimps-v6/udpx.json)"
   [[ $udpx_port =~ ^[0-9]+$ ]] && check frimps-udpx.service u "$udpx_port"
 fi
+if [[ -s /etc/frimps-v6/masterdns.json ]]; then check frimps-masterdns.service u 15354; fi
 exit 0

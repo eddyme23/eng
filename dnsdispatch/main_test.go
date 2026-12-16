@@ -62,6 +62,29 @@ func lab(t *testing.T) *dispatcher {
 	t.Cleanup(d.Close)
 	return d
 }
+func TestThreeRoutesPreserveTransactionAndSuffix(t *testing.T) {
+	c := Config{freePort(t), []Route{{"ns.example.com", fixture(t, 0)}, {"slip.example.com", fixture(t, 3)}, {"md.example.com", fixture(t, 2)}}}
+	d, err := newDispatcher(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	go d.serve()
+	t.Cleanup(d.Close)
+	for _, sample := range []struct {
+		name string
+		code byte
+	}{{"x.ns.example.com", 0}, {"x.slip.example.com", 3}, {"x.md.example.com", 2}} {
+		p := query(sample.name, 0xbeef)
+		r := exchange(t, d, p)
+		if binary.BigEndian.Uint16(r[:2]) != 0xbeef || r[3] != sample.code {
+			t.Fatalf("wrong route/transaction: %s", sample.name)
+		}
+	}
+	c.Routes = append(c.Routes, Route{"four.example.com", fixture(t, 0)})
+	if validate(&c) == nil {
+		t.Fatal("unbounded routes accepted")
+	}
+}
 func exchange(t *testing.T, d *dispatcher, p []byte) []byte {
 	t.Helper()
 	c, e := net.DialUDP("udp4", nil, d.public.LocalAddr().(*net.UDPAddr))

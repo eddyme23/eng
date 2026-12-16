@@ -42,6 +42,13 @@ if [[ -d "$script_dir/bhttp2" ]]; then
     if [[ ! "$file" -ef "$runtime_dir/bhttp2/${file##*/}" ]]; then install -m "$file_mode" "$file" "$runtime_dir/bhttp2/${file##*/}"; fi
   done
 fi
+# MasterDNS setup remains explicit; copy only verified build inputs, no activation.
+if [[ -d "$script_dir/masterdns-prebuilt" ]]; then
+  install -d -m 755 "$runtime_dir/masterdns-prebuilt"
+  for file in "$script_dir"/masterdns-prebuilt/pin.json "$script_dir"/masterdns-prebuilt/linux-amd64.zip; do
+    if [[ ! "$file" -ef "$runtime_dir/masterdns-prebuilt/${file##*/}" ]]; then install -m 644 "$file" "$runtime_dir/masterdns-prebuilt/${file##*/}"; fi
+  done
+fi
 # Some systemd units execute immutable helper copies from /usr/local/libexec.
 # Keep the helpers that are direct script copies in sync during a live refresh;
 # otherwise a refreshed menu can still apply obsolete routing or render logic.
