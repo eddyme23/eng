@@ -31,12 +31,14 @@ bash ./install-frimps.sh
 | OpenVPN Websocket | 80, 8080, 8880; path `/openvpn` |
 | OpenVPN TLS | 8433; path `/openvpn` |
 | OpenVPN | TCP/UDP 1194 |
+| UDPX | 5455, uses OpenVPN profile & account |
 | Fast DNS UDP | 5454, uses OpenVPN profile & account |
-| BHTTP v1 / BHTTP v2 | 90, 8081, 8180 |
+| JTHCP / BHTTP v1 / BHTTP v2 | 90, 8081, 8180 |
 | HCR | 8881 NTLS / 8444 TLS |
 | DNSTT | UDP 53 |
-| VayDNS | UDP/DoT via the same DNSTT domain/key |
+| VayDNS | UDP/DoT 53 use same DNSTT domain/key |
 | Slipstream | UDP 53, Use different NS |
+| MasterDNS | UDP 53, Use different NS |
 | Hysteria 2 | UDP 443 |
 | WireGuard | UDP 4000 |
 | ZiVPN | UDP 6000-19999 |
@@ -46,22 +48,3 @@ bash ./install-frimps.sh
 | BadVPN | 7300 |
 
 Menu: `frimps-v6-menu` or `menu`.
-
-MasterDNS + existing SSH: [setup, private Gen export and rollback](MASTERDNS.md). Explicit setup adds one dedicated zone to the existing DNSTT/Slipstream dispatcher; VayDNS stays UDP/DoT only.
-
-Fresh setup offers enable/skip prompts for Slipstream, MasterDNS and ICMP.
-DNSTT/VayDNS UDP/DoT remain core services. MasterDNS needs the Slipstream
-dispatcher and asks before enabling that dependency; skipped services are not
-required for installation to succeed.
-
-Skipped transports can be set up later through main menu **15: Optional protocol
-setup**. It offers Slipstream, MasterDNS and ICMP setup plus Gen details. Existing
-main-menu numbers are preserved, including MasterDNS details at 14. Use Service
-Controls for already installed services that were stopped.
-
-SSH password and certificate account summaries include configured MasterDNS and
-ICMP Gen details. MasterDNS output includes its secret transport key; keep the
-account output private. Unconfigured or invalid transports are not advertised
-with usable credentials.
-
-Experimental ICMP + existing SSH: [local EIC1 testing and explicit service setup](ICMP.md). No automatic activation, DNS routing or firewall changes.
