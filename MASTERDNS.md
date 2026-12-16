@@ -17,6 +17,8 @@ UDP/DoT stay in the core setup. Selecting MasterDNS while skipping Slipstream
 asks for explicit agreement to enable its shared-dispatcher dependency; declining
 skips MasterDNS too. Only enabled transports ask for their domain/IP details.
 Skipping a transport does not remove an existing installation or identity.
+To enable it later, use main menu 15 (Optional protocol setup): set up Slipstream
+first if needed, then open MasterDNS setup. Main menu 14 remains available too.
 
 Requires the existing, healthy ENG DNSTT + Slipstream dispatcher. Set up those
 first if the VPS does not have it. MasterDNS installation refuses unknown or

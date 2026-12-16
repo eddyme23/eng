@@ -346,6 +346,73 @@ masterdns_menu() {
   done
 }
 
+setup_slipstream_later() {
+  local primary slow confirm
+  primary="$(primary_domain)" || { echo 'Cannot read the installed primary domain.'; return 1; }
+  load_service_options || true
+  slow="${V6_SLOWDNS_NS:-}"
+  if [[ -z $primary || $primary == null || -z $slow ]]; then
+    echo 'Configure the existing primary domain and SlowDNS nameserver first.'; return 1
+  fi
+  echo 'Use a separate Slipstream NS delegation to this VPS DNS-only hostname.'
+  echo 'Setup briefly restarts the shared DNS frontend. Existing account and tunnel identities are retained.'
+  read -r -p 'Set up Slipstream now? [y/N] ' confirm || return
+  [[ $confirm =~ ^[Yy]$ ]] || return 0
+  bash "$script_dir/offer-slipstream.sh" "$primary" "$slow" ''
+}
+
+setup_icmp_later() {
+  local address default_address confirm
+  default_address=''
+  if [[ -s "$state_dir/icmp.json" ]]; then
+    default_address="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["listen"])' "$state_dir/icmp.json")" || return 1
+  elif command -v ip >/dev/null; then
+    default_address="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<NF;i++) if($i=="src") {print $(i+1); exit}}')"
+  fi
+  read -r -p "This VPS IPv4${default_address:+ [$default_address]} (0 = Back): " address || return
+  [[ $address != 0 ]] || return 0
+  address="${address:-$default_address}"
+  [[ -n $address ]] || { echo 'Enter the IPv4 assigned to this VPS.'; return 1; }
+  echo 'ICMP uses existing SSH accounts. No domain or public TCP/UDP port is required.'
+  read -r -p 'Set up ICMP + SSH now? [y/N] ' confirm || return
+  [[ $confirm =~ ^[Yy]$ ]] || return 0
+  bash "$script_dir/icmp-manage.sh" install --listen "$address"
+}
+
+optional_protocols_menu() {
+  local action rows number label status slip_status master_status icmp_status
+  while true; do
+    slip_status=Unknown; master_status=Unknown; icmp_status=Unknown
+    if rows="$(python3 "$script_dir/service-control.py" menu-status)"; then
+      while IFS=$'\t' read -r number label status; do
+        case "$label" in
+          Slipstream) slip_status="$status" ;;
+          MasterDNS) master_status="$status" ;;
+          'ICMP + SSH experimental') icmp_status="$status" ;;
+        esac
+      done <<< "$rows"
+    fi
+    clear; menu_title 'OPTIONAL PROTOCOL SETUP'
+    item 1 "Set up Slipstream [$slip_status]"
+    item 2 "MasterDNS setup / Gen details [$master_status]"
+    item 3 "Set up ICMP + SSH [$icmp_status]"
+    item 4 'Show Slipstream public certificate / Gen details'
+    item 5 'Show ICMP Gen details'
+    echo '  Already installed? Use Service Controls to start or stop it.'
+    back_item
+    read_menu_option action '  ► Option: ' || return
+    case "$action" in
+      1) setup_slipstream_later; pause ;;
+      2) if [[ -s "$state_dir/dns-dispatch-state.json" ]]; then masterdns_menu
+         else echo 'Set up Slipstream with option 01 first; MasterDNS needs its shared dispatcher.'; pause; fi ;;
+      3) setup_icmp_later; pause ;;
+      4) bash "$script_dir/dns-dispatch.sh" export; pause ;;
+      5) bash "$script_dir/icmp-manage.sh" export; pause ;;
+      0) return ;; *) echo 'Invalid option.' ;;
+    esac
+  done
+}
+
 while true; do
   load_runtime
   clear
@@ -365,6 +432,7 @@ while true; do
   item 12 'Advanced Settings (domain / obfuscation)'
   item 13 'Reboot Server'
   item 14 'MasterDNS setup / Gen details'
+  item 15 'Optional protocol setup (Slipstream / MasterDNS / ICMP)'
   printf '  [%b00%b] %bExit%b\n' "$RED" "$NC" "$BOLD" "$NC"
   echo
   read_menu_option choice '  ► Select an option: ' || exit 0
@@ -383,6 +451,7 @@ while true; do
     12) settings_menu ;;
     13) read -r -p 'Reboot server now? [y/N] ' confirm; [[ "$confirm" =~ ^[Yy]$ ]] && reboot ;;
     14) masterdns_menu ;;
+    15) optional_protocols_menu ;;
     0) exit 0 ;;
     *) echo 'Invalid option.'; sleep 1 ;;
   esac

@@ -54,4 +54,9 @@ DNSTT/VayDNS UDP/DoT remain core services. MasterDNS needs the Slipstream
 dispatcher and asks before enabling that dependency; skipped services are not
 required for installation to succeed.
 
+Skipped transports can be set up later through main menu **15: Optional protocol
+setup**. It offers Slipstream, MasterDNS and ICMP setup plus Gen details. Existing
+main-menu numbers are preserved, including MasterDNS details at 14. Use Service
+Controls for already installed services that were stopped.
+
 Experimental ICMP + existing SSH: [local EIC1 testing and explicit service setup](ICMP.md). No automatic activation, DNS routing or firewall changes.
