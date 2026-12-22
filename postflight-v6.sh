@@ -35,10 +35,14 @@ for unit in \
   frimps-udp-custom nginx haproxy; do
   service_check "$unit"
 done
-for port in 80 443 8080 8880 2082 2086 1194 8433 10081; do listener_check tcp "$port"; done
+for port in 80 443 8080 8880 2082 2086 1194 11940 8433 10081; do listener_check tcp "$port"; done
 for port in 53 443 1194 4000 5667 36712 36717; do listener_check udp "$port"; done
 config_check grep -Eq '^[a-fA-F0-9]{64}$' /etc/slowdns/server.pub
-config_check grep -Eq -- '-udp ([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)?:53 .* 127\.0\.0\.1:22' /etc/systemd/system/frimps-slowdns.service
+if [[ -s ${V6_STATE_DIR:-/etc/frimps-v6}/dns-dispatch-state.json ]]; then
+  config_check bash "$script_dir/dns-dispatch.sh" audit
+else
+  config_check grep -Eq -- '-udp ([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)?:53 .* 127\.0\.0\.1:22' /etc/systemd/system/frimps-slowdns.service
+fi
 config_check grep -qx 'dev tun-ovpn-tcp' /etc/openvpn/server/frimps-tcp.conf
 config_check grep -qx 'server 10.8.0.0 255.255.255.0' /etc/openvpn/server/frimps-tcp.conf
 config_check grep -qx 'dev tun-ovpn-udp' /etc/openvpn/server/frimps-udp.conf
@@ -57,6 +61,10 @@ config_check bash "$script_dir/slowdns-audit.sh" --local
 if [[ -s ${V6_STATE_DIR:-/etc/frimps-v6}/xray-settings.json ]]; then
   config_check bash "$script_dir/xray-audit.sh"
 fi
+if [[ -s ${V6_STATE_DIR:-/etc/frimps-v6}/udpx.json ]]; then
+  config_check bash "$script_dir/udpx-1707.sh" audit
+fi
+
 domain="$(jq -r '.primaryDomain // empty' /etc/frimps-v6/routes.json 2>/dev/null || true)"
 if [[ -n "$domain" ]] && getent ahostsv6 "$domain" 2>/dev/null | grep -q .; then
   printf '[warn] %s publishes IPv6; keep UDP range protocol clients on its IPv4 A record until IPv6 UDP routing is configured.\n' "$domain" >&2

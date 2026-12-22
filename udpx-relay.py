@@ -193,7 +193,7 @@ class Relay:
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--listen',default='127.0.0.1')
-    p.add_argument('--port',type=int,default=5455)
+    p.add_argument('--port',type=int,default=1707)
     p.add_argument('--extra-port',type=int,action='append',default=[])
     p.add_argument('--upstream-port',type=int,default=1194)
     p.add_argument('--key-file',required=True)

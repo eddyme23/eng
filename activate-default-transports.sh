@@ -15,7 +15,7 @@ bash "$script_dir/offer-slipstream.sh" "$primary" "$slowdns" "${1:-}"
 bash "$script_dir/fastdns-manage.sh" install --adopt-test
 apt-get install -y python3-cryptography
 bash "$script_dir/udpx-manage.sh" install
-# Reserve1707 from SocksIP and retain5455 with the same managed identity.
+# Reserve1707 from SocksIP and retire the legacy5455 listener; preserve identity.
 bash "$script_dir/udpx-1707.sh" activate
 for unit in frimps-bhttp frimps-bhttp2 frimps-bhttp-mux frimps-slowdns frimps-slipstream frimps-dns-dispatch frimps-fastdns frimps-udpx; do
   systemctl enable --now "$unit"

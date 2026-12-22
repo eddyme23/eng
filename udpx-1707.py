@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Explicit owned UDPx1707 migration, retaining5455; never run automatically."""
+"""Owned migration to UDPx1707 only, retaining the existing relay identity."""
 import argparse
 import importlib.util
 import json
@@ -68,13 +68,15 @@ def external_nat_check():
 
 def audit():
     data=m.load()
-    if data.get('listeners')!=[data['listen'], data['listen'].rsplit(':',1)[0]+':5455'] or data['port']!=1707:
-        raise ValueError('UDPx dual listener state is missing')
+    if data.get('listeners')!=[data['listen']] or data['port']!=1707:
+        raise ValueError('UDPx1707-only state is missing; run activate to retire5455')
     reservation=json.loads(MARKER.read_text())
     if reservation.get('owner')!='eng-udpx-1707' or reservation.get('port')!=1707 or reservation.get('phase')!='active':
         raise ValueError('Missing owned reservation')
     managed_table(interface(),True)
     m.audit()
+    if m.owns_listener(data['listen'].rsplit(':',1)[0]+':5455'):
+        raise ValueError('Legacy5455 is still owned by UDPx')
 
 
 def rollback(path, internal=False):
@@ -96,7 +98,7 @@ def rollback(path, internal=False):
             data=m.load()
             if data.get('migration1707Backup')!=str(path):
                 if all((not Path(name).exists()) if item is None else (Path(name).is_file() and m.checks.sha(Path(name))==item['sha256']) for name,item in meta['files'].items()):
-                    managed_table(meta['interface']);m.audit();print('1707 already rolled back; no service changed.');return
+                    managed_table(meta['interface'],meta.get('previousReserved',False));m.audit();print('Migration already rolled back; no service changed.');return
                 raise ValueError('Backup does not match current migration')
             managed_table(meta['interface'],True)
             for name,digest in meta.get('installed',{}).items():
@@ -116,20 +118,36 @@ def rollback(path, internal=False):
     restored=m.load()
     m.wait_listeners(restored.get('listeners',[restored['listen']]))
     m.audit()
-    print('Restored UDPx5455 and original SocksIP range; relay identity retained.')
+    print('Restored previous UDPx listeners and routing; relay identity retained.')
 
 
 def activate():
-    if MARKER.exists():audit();print('1707 already configured; no restart.');return
     data=m.load();m.audit()
-    host,port=m.checks.endpoint(data['listen'])
-    if port!=5455:raise ValueError('This migration supports the existing5455 listener only')
-    iface=interface();managed_table(iface);external_nat_check()
-    if m.run('ss','-Hlunp','sport = :1707').stdout.strip():raise ValueError('1707 is already occupied')
-    with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as probe:probe.bind((host,1707))
+    host=data['listen'].rsplit(':',1)[0]
+    reserved=MARKER.exists()
+    iface=interface()
+    if reserved:
+        reservation=json.loads(MARKER.read_text())
+        if reservation.get('owner')!='eng-udpx-1707' or reservation.get('port')!=1707 or reservation.get('phase')!='active':
+            raise ValueError('Reservation is not active; inspect or roll back the pending migration')
+        managed_table(iface,True)
+        if data.get('listeners')==[host+':1707'] and data['port']==1707:
+            audit();print('1707-only already configured; no restart.');return
+        if data.get('listeners')!=[host+':1707',host+':5455'] or data['port']!=1707:
+            raise ValueError('Unrecognized existing UDPx listener state')
+    else:
+        _,port=m.checks.endpoint(data['listen'])
+        if port!=5455:raise ValueError('Expected the managed legacy5455 listener')
+        managed_table(iface)
+        if m.run('ss','-Hlunp','sport = :1707').stdout.strip():raise ValueError('1707 is already occupied')
+        with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as probe:probe.bind((host,1707))
+    external_nat_check()
     if HELPER.is_symlink() or not HELPER.is_file():raise ValueError('Missing owned UDP routing helper')
     unit=m.UNIT_FILE.read_text()
-    if unit.count('--port 5455')!=1 or '--extra-port' in unit:raise ValueError('Unrecognized UDPx unit')
+    old_argument='--port 5455 --extra-port 1707' if reserved else '--port 5455'
+    if unit.count(old_argument)!=1 or unit.count('--extra-port')!=(1 if reserved else 0):
+        raise ValueError('Unrecognized UDPx unit')
+    new_unit=unit.replace(old_argument,'--port 1707')
     health_body=None
     if HEALTH.exists():
         health=HEALTH.read_text()
@@ -139,7 +157,7 @@ def activate():
         health_body=health.encode()
     BACKUPS.mkdir(parents=True,exist_ok=True,mode=0o700)
     backup=BACKUPS/(time.strftime('%Y%m%dT%H%M%SZ',time.gmtime())+'-'+uuid.uuid4().hex[:8]);backup.mkdir(mode=0o700)
-    meta=dict(interface=iface,keySHA256=m.checks.sha(m.KEY),files={})
+    meta=dict(interface=iface,previousReserved=reserved,keySHA256=m.checks.sha(m.KEY),files={})
     for i,p in enumerate(FILES):
         if p.is_symlink():raise ValueError('Refusing symlink:'+str(p))
         meta['files'][str(p)]=None
@@ -149,7 +167,7 @@ def activate():
     m.checks.atomic(backup/'table.nft',m.run('nft','list','table','ip','frimps_v6_udp').stdout.encode(),0o600)
     meta['tableSHA256']=m.checks.sha(backup/'table.nft')
     import hashlib
-    meta['planned']={str(HELPER):hashlib.sha256((ROOT/'udp-routing.sh').read_bytes()).hexdigest(),str(m.SCRIPT):hashlib.sha256((ROOT/'udpx-relay.py').read_bytes()).hexdigest(),str(m.UNIT_FILE):hashlib.sha256(unit.replace('--port 5455','--port 5455 --extra-port 1707').encode()).hexdigest()}
+    meta['planned']={str(HELPER):hashlib.sha256((ROOT/'udp-routing.sh').read_bytes()).hexdigest(),str(m.SCRIPT):hashlib.sha256((ROOT/'udpx-relay.py').read_bytes()).hexdigest(),str(m.UNIT_FILE):hashlib.sha256(new_unit.encode()).hexdigest()}
     if health_body is not None:meta['planned'][str(HEALTH)]=hashlib.sha256(health_body).hexdigest()
     m.checks.atomic(backup/'transaction.json',json.dumps(meta).encode(),0o600)
     print('Backup: '+str(backup),flush=True)
@@ -163,11 +181,12 @@ def activate():
         m.run('bash',str(HELPER),'apply',env=env)
         m.run('systemctl','stop',m.UNIT)
         m.checks.atomic(m.SCRIPT,(ROOT/'udpx-relay.py').read_bytes(),0o644)
-        m.checks.atomic(m.UNIT_FILE,unit.replace('--port 5455','--port 5455 --extra-port 1707').encode(),0o644)
-        data.update(port=1707,listen=host+':1707',listeners=[host+':1707',host+':5455'],migration1707Backup=str(backup),scriptSHA256=m.checks.sha(m.SCRIPT),unitSHA256=m.checks.sha(m.UNIT_FILE))
+        m.checks.atomic(m.UNIT_FILE,new_unit.encode(),0o644)
+        data.update(port=1707,listen=host+':1707',listeners=[host+':1707'],migration1707Backup=str(backup),scriptSHA256=m.checks.sha(m.SCRIPT),unitSHA256=m.checks.sha(m.UNIT_FILE))
         m.checks.atomic(m.STATE,json.dumps(data).encode(),0o600)
         m.run('systemctl','daemon-reload');m.run('systemctl','start',m.UNIT)
         m.wait_listeners(data['listeners'])
+        if m.owns_listener(host+':5455'):raise ValueError('Legacy5455 is still owned by UDPx')
         marker['phase']='active'
         m.checks.atomic(MARKER,json.dumps(marker).encode(),0o600)
         audit()

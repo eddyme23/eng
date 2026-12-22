@@ -19,7 +19,7 @@ bash ./install-frimps.sh
 
 | Service | Public ports / path |
 |---|---|
-| OpenSSH | 22 |
+| OpenSSH / Dropbear | TCP22 / TCP143 |
 | SSH WebSocket | 80, 8080, 8880, 2082, 2086 |
 | SSH SSL and SSH WebSocket TLS | 443 |
 | Xray VLESS / VMess WS and HTTPUpgrade | 80 NTLS / 443 TLS |
@@ -31,12 +31,12 @@ bash ./install-frimps.sh
 | OpenVPN Websocket | 80, 8080, 8880; path `/openvpn` |
 | OpenVPN TLS | 8433; path `/openvpn` |
 | OpenVPN | TCP/UDP 1194 |
-| UDPX | 5455, uses OpenVPN profile & account |
+| UDPx | UDP 1707, uses OpenVPN profile & account |
 | Fast DNS UDP | 5454, uses OpenVPN profile & account |
 | JTHCP / BHTTP v1 / BHTTP v2 | 90, 8081, 8180 |
 | HCR | 8881 NTLS / 8444 TLS |
 | DNSTT | UDP 53 |
-| VayDNS | UDP/DoT 53 use same DNSTT domain/key |
+| VayDNS UDP / DoT | Same DNSTT domain/key and VPS UDP53; DoT TCP853 is at the recursive resolver |
 | Slipstream | UDP 53, Use different NS |
 | MasterDNS | UDP 53, Use different NS |
 | Hysteria 2 | UDP 443 |
@@ -44,7 +44,10 @@ bash ./install-frimps.sh
 | ZiVPN | UDP 6000-19999 |
 | Hysteria 1 | UDP 20000-50000 |
 | UDP Custom |UDP 50001-65535 |
-| SocksIP | UDP 1195-3999 |
-| BadVPN | 7300 |
+| SocksIP | UDP 1195-1706, 1708-3999 with UDPx enabled |
+| ICMP + SSH | ICMP Echo, no TCP/UDP port |
+| BadVPN | Loopback TCP 7300 |
 
 Menu: `frimps-v6-menu` or `menu`.
+
+Detailed public/backend ownership: [Protocol port audit](PROTOCOL-PORTS.md).

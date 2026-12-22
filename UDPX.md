@@ -1,40 +1,35 @@
-# UDPx confirmed-v1 (local candidate)
+# UDPx - UDP1707 only
 
-Default fresh-install OpenVPN UDP transport. Install on an existing VPS with `bash ./udpx-manage.sh install` after installing Debian `python3-cryptography`. Default public UDP5455 forwards to existing managed OpenVPN UDP1194. Fresh installs install python3-cryptography and activate UDPx automatically. Existing VPS activation is available through activate-default-transports.sh or udpx-manage.sh install. Provider/host INPUT must permit the selected port.
+Fresh installs and OpenVPN menu option09 configure UDP1707. Public
+`bash ./udpx-manage.sh install` installs the base and runs the owned migration;
+no5455 listener remains after success. Existing5455 or dual1707/5455 services
+are upgraded by `bash ./udpx-1707.sh activate`. The server identity, OpenVPN
+UDP1194 backend, PKI and accounts are preserved. Existing profiles must use1707.
 
-## Explicit1707 dual-port migration
+UDP1707 is reserved from the SocksIP range. Remaining SocksIP ports are
+1195-1706 and1708-3999. DNSTT/VayDNS UDP/DoT, Slipstream, MasterDNS, ICMP,
+SSH and other transport ranges are unchanged. Allow UDP1707 in provider/host
+INPUT firewall policy; this manager does not change those filters.
 
-UDP1707 overlaps the original SocksIP1195–3999 range. Do not change the Gen
-port alone or bind a second service. `udpx-1707.sh activate` migrates an owned,
-active5455 installation to one dual-listener process using the SAME server key,
-shared session/rate bounds and existing OpenVPN1194 backend. Existing5455
-profiles remain usable. SocksIP becomes1195–1706 and1708–3999: only1707 is
-reserved for local UDPx. All other transport ranges remain unchanged.
-
-The manager validates the exact managed nft policy, rejects foreign overlapping
-NAT/listeners, backs up owned unit/script/state/router/metadata/health helper and
-the managed table, then applies only the dedicated routing table. It prints a
-rollback command. Repeated activation is an audit, not a restart. Failed startup
-restores the previous configuration; interrupted migration has a root-only
-backup and recovery marker. The key is never replaced. Actual systemd reboot
-still requires live verification; kernel table deletion/re-render was tested.
+Activation validates exact owned listeners and routing, creates a root-only
+backup, briefly restarts UDPx and verifies1707. It fails if UDPx still owns5455.
+Repeat activation is an audit without a restart. Failed activation restores the
+previous listeners and routing, including the1707 reservation when upgrading a
+dual-port installation. No identity rotation occurs. Retained5455 references
+are legacy migration/rollback support, not a compatibility listener.
 
 ```bash
 bash ./udpx-1707.sh activate
 bash ./udpx-1707.sh audit
 bash ./udpx-manage.sh details
-# Use the exact backup path printed by activation:
+# Use the exact newly printed backup path to undo that migration:
 bash ./udpx-1707.sh rollback BACKUP_PATH
 ```
 
-Activation briefly restarts ONLY UDPx, disconnecting its active tunnels. It
-does not modify INPUT/provider firewall policy: inbound UDP1707 must be allowed
-there. Do not remove the reservation while its listener is active. Rollback
-removes the new listener before restoring1707 to SocksIP. Uninstall requires
-rollback first. Existing PKI, accounts, DNSTT/VayDNS/Slipstream and OpenVPN
-configuration are not changed. Fresh installations now install the5455 base and immediately run the owned
-1707 migration, leaving both ports active. Existing VPSs use the explicit
-migration command; a Git pull alone does not activate1707.
+A Git pull alone does not change an installed service. Old backups remain
+available but cannot overwrite a newer migration silently. Uninstall requires
+rolling back the managed routing reservation first. Full fresh-install/reboot
+and all-carrier verification remain live deployment checks.
 
 The original startup helper sends2 exact26-byte DNS-shaped and4 exact20-byte
 STUN-shaped packets before the existing confirmed-v1 handshake. The relay
@@ -51,7 +46,7 @@ Wire: client hello65bytes:0x11secure/0x13fast +static32+ephemeral32. Random per-
 
 Original Python implementation uses cryptography primitives; supplied archive installer/custom crypto/JNI are not copied. Maximum256sessions; global20handshakes/sec burst40, perIP5/sec; idle180sec. These bounds need live load qualification. No performance claims. Current IPv4-only listener; no catch-all/NAT rules added. Restart loses active sessions and requires client reconnect. Fast-mode activity cannot be cryptographically authenticated at outer layer.
 
-Local candidate only: no deployment/publishing. Android results are recorded below; endurance, expiry/revocation and VPS reboot verification remain pending. See work/udpx-validation-20261209 for disposable fixture evidence.
+Historical verification checkpoints follow; these do not prove the current live deployment on every VPS. Android results are recorded below; endurance, expiry/revocation and VPS reboot verification remain pending. See work/udpx-validation-20261209 for disposable fixture evidence.
 
 ## Verification checkpoint â€” 10 December 2026
 

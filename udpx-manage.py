@@ -129,13 +129,19 @@ def install(args):
     from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
     if STATE.exists():
         data=load()
-        if args.listen and args.listen!=data['listen']:
-            raise ValueError('Existing listener differs; refusing replacement')
+        if args.listen:
+            requested_host,requested_port=args.listen.rsplit(':',1)
+            if requested_host!=data['listen'].rsplit(':',1)[0] or requested_port not in ('1707','5455'):
+                raise ValueError('Existing listener differs; refusing replacement')
         audit()
         return
     if UNIT_FILE.exists() or SCRIPT.exists() or KEY.exists():
         raise ValueError('Unmanaged UDPx files exist; inspect before installation')
-    listen=args.listen or checks.default_listener().rsplit(':',1)[0]+':5455'
+    # A legacy bootstrap is immediately converted by the public install CLI.
+    requested=args.listen or checks.default_listener().rsplit(':',1)[0]+':1707'
+    host,requested_port=requested.rsplit(':',1)
+    if requested_port not in ('1707','5455'):raise ValueError('UDPx public port is1707; migrate legacy5455 with activate')
+    listen=host+':5455'
     host,port=checks.endpoint(listen)
     checks.backend()
     if run('ss','-Hlunp','sport = :'+str(port)).stdout.strip():
@@ -190,8 +196,6 @@ WantedBy=multi-user.target
             path.unlink(missing_ok=True)
         run('systemctl','daemon-reload',check=False)
         raise
-    details()
-    print('Allow inbound UDP'+str(port)+' in provider/host firewall. No firewall rules changed.')
 
 
 def main():
@@ -209,6 +213,13 @@ def main():
         elif args.action=='audit':audit()
         elif args.action=='uninstall':uninstall()
         else:details()
+    if args.action=='install':
+        # Release this lock before the transactional migration acquires it.
+        result=run('bash',ROOT/'udpx-1707.sh','activate',timeout=180,check=False)
+        print(result.stdout,end='')
+        if result.returncode:
+            raise ValueError('UDPx1707 activation failed; inspect its rollback report: '+result.stderr.strip())
+        details()
 
 
 if __name__=='__main__':

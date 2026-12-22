@@ -101,9 +101,9 @@ frimps-udp-custom.service u 36717
 frimps-socksip.service state 0
 frimps-badvpn.service state 0
 frimps-openvpn-udp.service u 1194
-frimps-openvpn-tcp.service t 1194
-frimps-openvpn-gateway.service state 0
-frimps-openvpn-stunnel.service state 0
+frimps-openvpn-tcp.service t 11940
+frimps-openvpn-gateway.service t 1194
+frimps-openvpn-stunnel.service t 8433
 frimps-openvpn-bshield.service t 10081
 wg-quick@wg0.service u 4000
 nginx.service state 0

@@ -16,6 +16,12 @@ SLOW = '[Service]\nEnvironment=FRIMPS_SLOWDNS_MTU=1232\nExecStart=/etc/slowdns/s
 
 
 class MigrationTests(unittest.TestCase):
+    def test_dns_reservation_coexists_with_udpx1707(self):
+        for ports in ('53, 443, 1194, 4000','53, 443, 1194, 4000, 1707','53, 443, 1194, 1707, 4000'):
+            self.assertTrue(m.reserves_dns('udp dport { '+ports+' } accept'))
+        for ports in ('443, 1194, 1707, 4000','53, 443, 1194, 4000, 9999','1-65535','53, alias'):
+            self.assertFalse(m.reserves_dns('udp dport { '+ports+' } accept'))
+
     def test_listener_only_replacement_preserves_identity_mtu_backend(self):
         record = m.parse_slow(SLOW)
         self.assertEqual(record['privateExec'], record['exec'].replace('192.0.2.4:53', '127.0.0.1:15353'))

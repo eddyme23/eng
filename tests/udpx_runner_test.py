@@ -1,4 +1,5 @@
-import importlib.util,os,subprocess,sys,tempfile,unittest
+import importlib.util,os,subprocess,sys,tempfile,unittest,contextlib,io
+from unittest.mock import patch
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 class Runner(unittest.TestCase):
@@ -22,4 +23,17 @@ class Runner(unittest.TestCase):
    self.assertEqual(result.returncode,7)
    with self.assertRaises(subprocess.CalledProcessError):m.run(sys.executable,'-c','raise SystemExit(7)')
    with self.assertRaises(subprocess.TimeoutExpired):m.run(sys.executable,'-c','import time;time.sleep(2)',timeout=.05)
+ def test_public_install_finishes_with_single_port_activation(self):
+  if sys.platform!='linux':self.skipTest('Linux flock required')
+  spec=importlib.util.spec_from_file_location('cli_manager',ROOT/'udpx-manage.py')
+  m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
+  for code in (0,1):
+   with patch.object(sys,'argv',['udpx-manage.py','install']),patch.object(m,'install') as install,patch.object(m,'details') as details,patch.object(m,'run',return_value=subprocess.CompletedProcess([],code,'','fixture-error')) as run,contextlib.redirect_stdout(io.StringIO()):
+    if code:
+     with self.assertRaisesRegex(ValueError,'activation failed'):m.main()
+     details.assert_not_called()
+    else:
+     m.main();details.assert_called_once()
+    install.assert_called_once()
+    self.assertEqual(run.call_args.args,('bash',ROOT/'udpx-1707.sh','activate'))
 if __name__=='__main__':unittest.main()

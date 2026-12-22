@@ -274,7 +274,7 @@ note 'Removing conflicting legacy UDP rules after service startup'
 bash "$script_dir/apply-legacy-udp-fix.sh"
 bash "$script_dir/fastdns-manage.sh" install
 bash "$script_dir/udpx-manage.sh" install
-# Reserve1707 from SocksIP and retain5455 with the same managed identity.
+# Reserve1707 from SocksIP and retire the legacy5455 listener; preserve identity.
 bash "$script_dir/udpx-1707.sh" activate
 bash "$script_dir/postflight-v6.sh"
 

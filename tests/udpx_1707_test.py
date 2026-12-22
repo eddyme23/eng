@@ -50,7 +50,8 @@ class Migration(unittest.TestCase):
             if args[:2]==('systemctl','show'):out='123\n'
             if args[:2]==('ss','-Hlunp'):
                 port=args[2].split(':')[-1]
-                out=f'UNCONN 0 0 192.0.2.1:{port} 0.0.0.0:* users:(("python3",pid=123,fd=4))\n' if port=='5455' or '--extra-port 1707' in m.m.UNIT_FILE.read_text() else ''
+                bound=('--port '+port) in m.m.UNIT_FILE.read_text() or ('--extra-port '+port) in m.m.UNIT_FILE.read_text()
+                out=f'UNCONN 0 0 192.0.2.1:{port} 0.0.0.0:* users:(("python3",pid=123,fd=4))\n' if bound else ''
             return subprocess.CompletedProcess(args,0,out,'')
         self.stack.enter_context(patch.object(m.m,'run',side_effect=run))
         self.stack.enter_context(patch.object(m.m,'audit'))
@@ -61,9 +62,10 @@ class Migration(unittest.TestCase):
 
     def test_activation_idempotent_and_rollback(self):
         m.activate();data=m.m.load();key=m.m.KEY.read_bytes()
-        self.assertEqual(data['listeners'],['192.0.2.1:1707','192.0.2.1:5455'])
+        self.assertEqual(data['listeners'],['192.0.2.1:1707'])
         self.assertEqual(data['publicKey'],'unchanged')
-        self.assertIn('--port 5455 --extra-port 1707',m.m.UNIT_FILE.read_text())
+        self.assertEqual(m.m.UNIT_FILE.read_text(),'--port 1707')
+        self.assertFalse(m.m.owns_listener('192.0.2.1:5455'))
         self.calls.clear();m.activate()
         self.assertFalse(any(c[:2]==('systemctl','stop') for c in self.calls))
         m.rollback(data['migration1707Backup'])
@@ -79,6 +81,40 @@ class Migration(unittest.TestCase):
         with self.assertRaises(subprocess.CalledProcessError):m.activate()
         self.assertTrue(all(p.read_bytes()==body for p,body in self.before.items()))
         self.assertFalse(m.MARKER.exists())
+
+    def make_previous_dual_install(self):
+        m.activate()
+        data=m.m.load()
+        m.m.UNIT_FILE.write_text('--port 5455 --extra-port 1707')
+        data['listeners']=['192.0.2.1:1707','192.0.2.1:5455']
+        data['unitSHA256']=m.m.checks.sha(m.m.UNIT_FILE)
+        m.m.STATE.write_text(json.dumps(data))
+        return {p:p.read_bytes() for p in m.FILES if p.exists()}
+
+    def test_retire_dual_listener_and_rollback_preserves_reservation(self):
+        old=self.make_previous_dual_install()
+        key=m.m.KEY.read_bytes()
+        m.activate()
+        data=m.m.load()
+        self.assertEqual(data['listeners'],['192.0.2.1:1707'])
+        self.assertEqual(m.m.UNIT_FILE.read_text(),'--port 1707')
+        self.assertFalse(m.m.owns_listener('192.0.2.1:5455'))
+        self.assertEqual(m.m.KEY.read_bytes(),key)
+        backup=data['migration1707Backup']
+        meta=json.loads((Path(backup)/'transaction.json').read_text())
+        self.assertTrue(meta['previousReserved'])
+        m.rollback(backup)
+        self.assertTrue(all(p.read_bytes()==body for p,body in old.items()))
+        self.assertTrue(m.MARKER.exists())
+        self.calls.clear();m.rollback(backup)
+        self.assertFalse(any(c[:2]==('systemctl','stop') for c in self.calls))
+
+    def test_failed_dual_retirement_restores_previous_dual_service(self):
+        old=self.make_previous_dual_install()
+        self.fail=True
+        with self.assertRaises(subprocess.CalledProcessError):m.activate()
+        self.assertTrue(all(p.read_bytes()==body for p,body in old.items()))
+        self.assertTrue(m.MARKER.exists())
 
     def test_original_and_rollback_failures_are_reported(self):
         original=m.m.run

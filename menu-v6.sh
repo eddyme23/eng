@@ -124,9 +124,13 @@ show_ports() {
   port_row 'SSH:' '22 , 143' 'DNSTT:' '53 UDP'
   port_row 'SSL:' '443' 'SSH WS TLS:' '443'
   port_row 'SSH Payload:' '80, 8080, 8880' 'Hysteria 2:' '443 UDP'
-  port_row 'SSH WS:' '80,8080,8880,2082,2086' 'BadVPN:' '7300'
+  port_row 'SSH WS:' '80,8080,8880,2082,2086' 'BadVPN:' '7300 TCP (local)'
   port_row 'Hysteria 1:' '20000-50000' 'ZiVPN:' '6000-19999'
-  port_row 'UDPCustom:' '50001-65535 UDP' 'SocksIP:' '1195-3999 UDP'
+  local socksip_display='1195-3999 UDP'
+  if [[ -s "$state_dir/udpx-1707-reservation.json" ]] && jq -e '.schema == 1 and .owner == "eng-udpx-1707" and .port == 1707' "$state_dir/udpx-1707-reservation.json" >/dev/null 2>&1; then
+    socksip_display='1195-1706,1708-3999 UDP'
+  fi
+  port_row 'UDPCustom:' '50001-65535 UDP' 'SocksIP:' "$socksip_display"
   port_row 'OpenVPN:' '1194 TCP/UDP' 'OVPN SSL:' '8433'
   local fastdns_port='' udpx_port='' fastdns_display='Not installed' udpx_display='Not installed'
   if [[ -s "$state_dir/fastdns.json" ]]; then
@@ -149,7 +153,14 @@ show_ports() {
   fi
   local bhttp_label='BHTTP:'
   [[ ! -s "$state_dir/bhttp2-state.json" ]] || bhttp_label='BHTTP v1/v2:'
-  port_row "$bhttp_label" "$(if [[ -r "$state_dir/bhttp.env" ]]; then source "$state_dir/bhttp.env"; ports="${BHTTP_PORTS:-$BHTTP_PORT}"; printf '%s TCP' "${ports// /, }"; else printf 'not installed'; fi)" 'HCR:' '8881 NTLS / 8444 TLS'
+  local hcr_ntls='Not installed' hcr_tls='Not installed'
+  if [[ -r "$state_dir/hcr.env" ]]; then
+    hcr_ntls="$(source "$state_dir/hcr.env"; printf '%s NTLS' "${HCR_PORT:-8881}")"
+  fi
+  if [[ -r "$state_dir/hcr-tls.env" ]]; then
+    hcr_tls="$(source "$state_dir/hcr-tls.env"; printf '%s TLS' "${HCR_TLS_PORT:-8444}")"
+  fi
+  port_row "$bhttp_label" "$(if [[ -r "$state_dir/bhttp.env" ]]; then source "$state_dir/bhttp.env"; ports="${BHTTP_PORTS:-$BHTTP_PORT}"; printf '%s TCP' "${ports// /, }"; else printf 'not installed'; fi)" 'HCR:' "$hcr_ntls / $hcr_tls"
   [[ ! -s "$state_dir/bhttp.env" ]] || printf '  JTHCP uses the BHTTP v1 ports shown above.\n'
   show_dns_transport_ports
   printf '%b-------------------------- SYSTEM RESOURCES -------------------------%b\n' "$RED" "$NC"
@@ -189,7 +200,7 @@ openvpn_menu() {
       6) bash "$script_dir/openvpn-accounts.sh" generator; pause ;;
       7) cat /etc/openvpn/client-template.ovpn 2>/dev/null || echo 'OpenVPN is not installed.'; pause ;;
       8) bash "$script_dir/openvpn-accounts.sh" cleanup; pause ;;
-      9) bash "$script_dir/udpx-manage.sh" install; pause ;;
+      9) bash "$script_dir/udpx-manage.sh" install && bash "$script_dir/udpx-1707.sh" activate; pause ;;
       10) bash "$script_dir/udpx-manage.sh" details; pause ;;
       0) return ;; *) echo 'Invalid option.'; sleep 1 ;;
     esac

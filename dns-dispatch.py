@@ -230,6 +230,17 @@ def rollback(backup, internal=False):
     print('Restored original SlowDNS public UDP53 listener. Separate Slipstream identity retained.')
 
 
+def reserves_dns(policy):
+    # The UDPx reservation adds1707 without changing UDP53 ownership. Accept
+    # only the two known direct-port sets, irrespective of nft output ordering.
+    for body in re.findall(r'udp dport\s+\{([^{}]+)\}\s+accept',policy):
+        tokens=[token.strip() for token in body.split(',')]
+        if all(token.isdecimal() for token in tokens):
+            ports={int(token) for token in tokens}
+            if ports in ({53,443,1194,4000},{53,443,1194,1707,4000}):return True
+    return False
+
+
 def apply(args):
     if STATE.exists():
         record = json.loads(STATE.read_text())
@@ -269,7 +280,7 @@ def apply(args):
     if result.returncode not in (0, 2):
         raise ValueError('Retire obsolete ENG UDP rules before migration; no firewall rules changed here.')
     policy = run('nft', 'list', 'table', 'ip', 'frimps_v6_udp').stdout
-    if not re.search(r'udp dport\s+\{\s*53,\s*443,\s*1194,\s*4000\s*\}\s+accept', policy):
+    if not reserves_dns(policy):
         raise ValueError('Managed native firewall must already reserve UDP53.')
     record = {'schema': 1, 'listen': slow['listen'], 'slowDomain': slow['domain'],
               'slipDomain': slip['domain'], 'slipListen': slip['listen'],
