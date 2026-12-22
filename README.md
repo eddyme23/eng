@@ -49,3 +49,7 @@ bash ./install-frimps.sh
 | BadVPN | 7300 |
 
 Menu: `menu`.
+
+Fresh OpenVPN TCP/UDP configurations allow simultaneous devices using the same
+valid account (`duplicate-cn`). Password and expiry authentication still apply.
+A Git pull alone does not change existing live OpenVPN configurations.

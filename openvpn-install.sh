@@ -62,6 +62,8 @@ script-security 2
 auth-user-pass-verify /usr/local/libexec/frimps-v6-openvpn-auth via-file
 verify-client-cert none
 username-as-common-name
+# Permit concurrent authenticated devices sharing one ENG account.
+duplicate-cn
 keepalive 10 60
 persist-key
 persist-tun
