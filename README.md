@@ -31,12 +31,12 @@ bash ./install-frimps.sh
 | OpenVPN Websocket | 80, 8080, 8880; path `/openvpn` |
 | OpenVPN TLS | 8433; path `/openvpn` |
 | OpenVPN | TCP/UDP 1194 |
-| UDPx | UDP 1707, uses OpenVPN profile & account |
-| Fast DNS UDP | 5454, uses OpenVPN profile & account |
+| UDPx | UDP 1707, use OpenVPN profile & account |
+| FastDNS UDP | 5454, use OpenVPN profile & account |
 | JTHCP / BHTTP v1 / BHTTP v2 | 90, 8081, 8180 |
 | HCR | 8881 NTLS / 8444 TLS |
 | DNSTT | UDP 53 |
-| VayDNS UDP / DoT | Same DNSTT domain/key and VPS UDP53; DoT TCP853 is at the recursive resolver |
+| VayDNS | UDP 53, DoT, use DNSTT account and key |
 | Slipstream | UDP 53, Use different NS |
 | MasterDNS | UDP 53, Use different NS |
 | Hysteria 2 | UDP 443 |
@@ -44,10 +44,8 @@ bash ./install-frimps.sh
 | ZiVPN | UDP 6000-19999 |
 | Hysteria 1 | UDP 20000-50000 |
 | UDP Custom |UDP 50001-65535 |
-| SocksIP | UDP 1195-1706, 1708-3999 with UDPx enabled |
-| ICMP + SSH | ICMP Echo, no TCP/UDP port |
-| BadVPN | Loopback TCP 7300 |
+| SocksIP | UDP 1195-1706, 1708-3999 |
+| ICMP | ICMP Echo |
+| BadVPN | 7300 |
 
-Menu: `frimps-v6-menu` or `menu`.
-
-Detailed public/backend ownership: [Protocol port audit](PROTOCOL-PORTS.md).
+Menu: `menu`.
