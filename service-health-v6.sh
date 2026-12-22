@@ -40,6 +40,7 @@ listener() {
 check() {
   local unit="$1" transport="$2" port="$3" failures=0 last=0 healthy=0
   [[ ! -f ${V6_STATE_DIR:-/etc/frimps-v6}/stopped-services/$unit ]] || return 0
+  if [[ $unit == frimps-udpx.service && -s /etc/frimps-v6/udpx-1707-reservation.json ]] && grep -q '"phase": "preparing"' /etc/frimps-v6/udpx-1707-reservation.json; then return 0; fi
   case "$unit" in
     frimps-bhttp.service|frimps-bhttp2.service|frimps-bhttp-mux.service)
       if [[ -s /etc/frimps-v6/bhttp2-state.json ]] && grep -q '"phase": "preparing"' /etc/frimps-v6/bhttp2-state.json; then return 0; fi

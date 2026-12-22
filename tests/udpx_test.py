@@ -56,6 +56,8 @@ class ManagerTransactions(unittest.TestCase):
    def command(*args,**kwargs):
     calls.append(args)
     if args[:3]==('ip','-o','-4'):out='inet 192.0.2.1/24'
+    elif args[:2]==('systemctl','show'):out='123\n'
+    elif args[:2]==('ss','-Hlunp') and paths['STATE'].exists():out='UNCONN 0 0 192.0.2.1:5455 0.0.0.0:* users:(("python3",pid=123,fd=4))\n'
     else:out=''
     if fail and args[:3]==('systemctl','enable','--now'):raise ValueError('fixture start failure')
     return subprocess.CompletedProcess(args,0,out,'')

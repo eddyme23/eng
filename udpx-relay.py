@@ -22,8 +22,14 @@ def public(key):
     return key.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
 
 
+def startup_packet(data):
+    dns = len(data) == 26 and data[2:] == bytes.fromhex('0100000100000000000008') + b'bing.com' + bytes.fromhex('0000010001')
+    stun = len(data) == 20 and data[:8] == bytes.fromhex('000100002112a442')
+    return dns or stun
+
+
 class Relay:
-    def __init__(self, listen, upstream, key, max_sessions=256, idle=180):
+    def __init__(self, listen, upstream, key, max_sessions=256, idle=180, extra_ports=()):
         self.key, self.upstream = key, upstream
         self.limit, self.idle = max_sessions, idle
         self.sessions, self.rates = {}, {}
@@ -32,6 +38,21 @@ class Relay:
         self.sock.bind(listen)
         self.sock.setblocking(False)
         self.selector.register(self.sock, selectors.EVENT_READ, None)
+        self.listeners = [self.sock]
+        try:
+            for port in extra_ports:
+                if not 1 <= port <= 65535 or port in [s.getsockname()[1] for s in self.listeners]:
+                    raise ValueError('Invalid or duplicate additional UDP listener')
+                extra = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+                self.listeners.append(extra)
+                extra.bind((listen[0], port))
+                extra.setblocking(False)
+                self.selector.register(extra, selectors.EVENT_READ, None)
+        except BaseException:
+            for listener in self.listeners:
+                listener.close()
+            self.selector.close()
+            raise
         self.running = True
         self.tokens, self.refill = 40., time.monotonic()
 
@@ -41,12 +62,17 @@ class Relay:
             self.selector.unregister(session['socket'])
             session['socket'].close()
 
-    def hello(self, data, addr):
+    def session_id(self, addr, ingress):
+        return addr if ingress is self.sock else (ingress.getsockname()[1], addr)
+
+    def hello(self, data, addr, ingress=None):
+        ingress = self.sock if ingress is None else ingress
+        sid = self.session_id(addr, ingress)
         now = time.monotonic()
-        existing = self.sessions.get(addr)
+        existing = self.sessions.get(sid)
         if existing and existing['hello'] == data and now-existing['created'] <= 15:
             try:
-                self.sock.sendto(existing['reply'], addr)
+                ingress.sendto(existing['reply'], addr)
             except OSError:
                 pass
             return
@@ -61,7 +87,7 @@ class Relay:
             return
         self.rates[addr[0]] = (last, count+1)
         self.tokens -= 1
-        if addr not in self.sessions and len(self.sessions) >= self.limit:
+        if sid not in self.sessions and len(self.sessions) >= self.limit:
             return
         try:
             ephemeral = X25519PrivateKey.generate()
@@ -76,25 +102,28 @@ class Relay:
         try:
             upstream.connect(self.upstream)
             upstream.setblocking(False)
-            self.drop(addr)
-            self.selector.register(upstream, selectors.EVENT_READ, addr)
-            self.sessions[addr] = dict(socket=upstream, fast=data[0]==0x13,
+            self.drop(sid)
+            self.selector.register(upstream, selectors.EVENT_READ, sid)
+            self.sessions[sid] = dict(socket=upstream, ingress=ingress, peer=addr, fast=data[0]==0x13,
                 rx=ChaCha20Poly1305(digest(shared+b'udpa-c2s')),
                 tx=ChaCha20Poly1305(digest(shared+b'udpa-s2c')),
                 high=0, window=0, seq=0, seen=now,
                 hello=data, reply=reply, created=now)
-            self.sock.sendto(reply, addr)
+            ingress.sendto(reply, addr)
         except OSError:
-            if addr in self.sessions:
-                self.drop(addr)
+            if sid in self.sessions:
+                self.drop(sid)
             else:
                 upstream.close()
 
-    def incoming(self, data, addr):
-        if len(data)==65 and data[0] in (0x11, 0x13):
-            self.hello(data, addr)
+    def incoming(self, data, addr, ingress=None):
+        ingress = self.sock if ingress is None else ingress
+        if startup_packet(data):
             return
-        s = self.sessions.get(addr)
+        if len(data)==65 and data[0] in (0x11, 0x13):
+            self.hello(data, addr, ingress)
+            return
+        s = self.sessions.get(self.session_id(addr, ingress))
         if not s or not data or data[0]!=0x10:
             return
         if s['fast']:
@@ -130,8 +159,8 @@ class Relay:
                 for event, _ in self.selector.select(1):
                     try:
                         if event.data is None:
-                            packet, addr=self.sock.recvfrom(65535)
-                            self.incoming(packet, addr)
+                            packet, addr=event.fileobj.recvfrom(65535)
+                            self.incoming(packet, addr, event.fileobj)
                         else:
                             addr=event.data
                             s=self.sessions.get(addr)
@@ -145,7 +174,7 @@ class Relay:
                                 s['seq']+=1
                                 nonce=b'\0'*4+s['seq'].to_bytes(8,'big')
                                 wire=b'\x10'+nonce+s['tx'].encrypt(nonce,payload,None)
-                            self.sock.sendto(wire,addr)
+                            s['ingress'].sendto(wire,s['peer'])
                     except OSError:
                         pass
                 now=time.monotonic()
@@ -157,18 +186,20 @@ class Relay:
             for addr in list(self.sessions):
                 self.drop(addr)
             self.selector.close()
-            self.sock.close()
+            for listener in self.listeners:
+                listener.close()
 
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--listen',default='127.0.0.1')
     p.add_argument('--port',type=int,default=5455)
+    p.add_argument('--extra-port',type=int,action='append',default=[])
     p.add_argument('--upstream-port',type=int,default=1194)
     p.add_argument('--key-file',required=True)
     args=p.parse_args()
     key=X25519PrivateKey.from_private_bytes(Path(args.key_file).read_bytes())
-    relay=Relay((args.listen,args.port),('127.0.0.1',args.upstream_port),key)
+    relay=Relay((args.listen,args.port),('127.0.0.1',args.upstream_port),key,extra_ports=args.extra_port)
     for sig in (signal.SIGTERM,signal.SIGINT):
         signal.signal(sig,lambda *_:setattr(relay,'running',False))
     relay.run()

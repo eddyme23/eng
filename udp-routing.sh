@@ -12,12 +12,24 @@ public_if="${V6_PUBLIC_INTERFACE:-}"
 die() { echo "v6 UDP routing: $*" >&2; exit 1; }
 [[ "${EUID}" -eq 0 ]] || die 'run as root'
 command -v nft >/dev/null 2>&1 || die 'install nftables'
+udpx_reserved=0
+socksip_ports='1195-3999'
+socksip_ranges='["1195-3999"]'
+direct_ports='53, 443, 1194, 4000'
+if [[ -e "$state_dir/udpx-1707-reservation.json" ]]; then
+  command -v jq >/dev/null || die 'jq is required to validate the UDPx reservation'
+  jq -e '.schema == 1 and .owner == "eng-udpx-1707" and .port == 1707' "$state_dir/udpx-1707-reservation.json" >/dev/null || die 'invalid UDPx reservation; no routing changed'
+  udpx_reserved=1
+  socksip_ports='{ 1195-1706, 1708-3999 }'
+  socksip_ranges='["1195-1706","1708-3999"]'
+  direct_ports+=' , 1707'
+fi
 
 sync_routes_metadata() {
   local routes="$state_dir/routes.json" tmp
   [[ -s "$routes" ]] && command -v jq >/dev/null 2>&1 || return 0
   tmp="$(mktemp "$state_dir/.routes.json.XXXXXX")"
-  jq '.udpCustomRanges = ["50001-65535"] | .socksipRanges = ["1195-3999"] | .protocols = ["ssh", "slowdns", "udp-custom", "socksip", "openvpn", "wireguard", "zivpn", "hysteria1", "hysteria2"] | .udpPriority = ["slowdns", "hysteria2", "openvpn", "wireguard", "zivpn", "hysteria1", "socksip", "udp-custom"]' "$routes" > "$tmp"
+  jq --argjson socksip "$socksip_ranges" '.udpCustomRanges = ["50001-65535"] | .socksipRanges = $socksip | .protocols = ["ssh", "slowdns", "udp-custom", "socksip", "openvpn", "wireguard", "zivpn", "hysteria1", "hysteria2"] | .udpPriority = ["slowdns", "hysteria2", "openvpn", "wireguard", "zivpn", "hysteria1", "socksip", "udp-custom"]' "$routes" > "$tmp"
   chmod 600 "$tmp"
   mv "$tmp" "$routes"
 }
@@ -38,10 +50,10 @@ nft_apply() {
 table ip frimps_v6_udp {
  chain prerouting {
   type nat hook prerouting priority dstnat; policy accept;
-  iifname "$public_if" udp dport { 53, 443, 1194, 4000 } accept
+  iifname "$public_if" udp dport { $direct_ports } accept
   iifname "$public_if" udp dport 6000-19999 dnat to :5667
   iifname "$public_if" udp dport 20000-50000 dnat to :36712
-  iifname "$public_if" udp dport 1195-3999 dnat to 169.254.240.2
+  iifname "$public_if" udp dport $socksip_ports dnat to 169.254.240.2
   iifname "$public_if" udp dport 50001-65535 dnat to :36717
   iifname "$public_if" meta l4proto udp accept
  }

@@ -4,8 +4,10 @@ import argparse
 import base64
 import hashlib
 import importlib.util
+import ipaddress
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import socket
@@ -26,8 +28,10 @@ KEY=Path('/var/lib/frimps-udpx/server.key')
 MARKER='# ENG-UDPX-confirmed-v1\n'
 
 
-def run(*args,**kwargs):
-    return checks.run(*args,**kwargs)
+def run(*args,check=True,timeout=30,env=None):
+    # Own the subprocess contract: older deployed FastDNS helpers lack env.
+    return subprocess.run(list(map(str,args)),capture_output=True,text=True,
+                          check=check,timeout=timeout,env=env)
 
 
 def ownership(data):
@@ -44,6 +48,34 @@ def load():
     return ownership(json.loads(STATE.read_text()))
 
 
+def owns_listener(listen):
+    # UDPx1707 is an explicit managed reservation. Do not reuse or relax the
+    # FastDNS installer endpoint policy (which intentionally excludes1707).
+    host,raw_port=listen.rsplit(':',1)
+    address=ipaddress.IPv4Address(host)
+    if address.is_unspecified or address.is_multicast or not raw_port.isdecimal():
+        raise ValueError('Invalid UDPx listener')
+    port=int(raw_port)
+    if port!=1707:
+        checks.endpoint(listen)
+    pid=run('systemctl','show',UNIT,'-p','MainPID','--value').stdout.strip()
+    if not pid.isdigit() or int(pid)<=0:return False
+    rows=run('ss','-Hlunp','sport = :'+str(port)).stdout.splitlines()
+    expected=str(address)+':'+str(port)
+    return any(len(row.split())>=4 and row.split()[3]==expected and
+               set(re.findall(r'pid=(\d+)',row))=={pid} for row in rows)
+
+
+def wait_listeners(listeners, timeout=15):
+    deadline=time.monotonic()+timeout
+    while True:
+        if all(owns_listener(listen) for listen in listeners):return
+        status=run('systemctl','show',UNIT,'-p','ActiveState','--value').stdout.strip()
+        if status=='failed':raise ValueError('UDPx startup failed; inspect its service journal')
+        if time.monotonic()>=deadline:raise ValueError('UDPx listener readiness timed out: '+', '.join(listeners))
+        time.sleep(.1)
+
+
 def audit():
     data=load()
     from cryptography.hazmat.primitives import serialization
@@ -57,9 +89,10 @@ def audit():
     checks.backend()
     run('systemctl','is-active','--quiet',UNIT)
     run('systemctl','is-enabled','--quiet',UNIT)
-    if not checks.owns(UNIT,data['listen']):
-        raise ValueError('UDPx does not own its UDP listener')
-    checks.network_check(data['port'])
+    for listen in data.get('listeners',[data['listen']]):
+        if not owns_listener(listen):
+            raise ValueError('UDPx does not own its UDP listener')
+        checks.network_check(int(listen.rsplit(':',1)[1]))
     print('UDPx '+data['listen']+' ->127.0.0.1:1194/UDP; confirmed-v1; listener/backend verified.')
     print('Actual OpenVPN account login and browsing require app testing.')
 
@@ -68,11 +101,14 @@ def details():
     data=load()
     print(json.dumps({'wire':'eng-udpx-confirmed-v1','OpenVPNMode':7,
         'UdpxPort':data['port'],'UdpxServerPublicKey':data['publicKey'],
-        'UdpxMode':'secure','upstream':'127.0.0.1:1194'},indent=2))
+        'UdpxMode':'secure','upstream':'127.0.0.1:1194',
+        'compatiblePorts':[int(p.rsplit(':',1)[1]) for p in data.get('listeners',[data['listen']])]},indent=2))
 
 
 def uninstall():
-    load()
+    data=load()
+    if data.get('migration1707Backup'):
+        raise ValueError('Roll back1707 first: bash ./udpx-1707.sh rollback '+data['migration1707Backup'])
     backup=Path('/var/backups/frimps-v6/udpx')/time.strftime('%Y%m%dT%H%M%SZ',time.gmtime())
     backup.mkdir(parents=True,mode=0o700,exist_ok=False)
     for path in (KEY,SCRIPT,UNIT_FILE,STATE):
