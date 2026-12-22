@@ -36,7 +36,7 @@ bash ./install-frimps.sh
 | JTHCP / BHTTP v1 / BHTTP v2 | 90, 8081, 8180 |
 | HCR | 8881 NTLS / 8444 TLS |
 | DNSTT | UDP 53 |
-| VayDNS | UDP 53, DoT, use DNSTT account and key |
+| VayDNS | UDP 53, DoT 853, use DNSTT account and key |
 | Slipstream | UDP 53, Use different NS |
 | MasterDNS | UDP 53, Use different NS |
 | Hysteria 2 | UDP 443 |
