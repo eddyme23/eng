@@ -274,6 +274,8 @@ note 'Removing conflicting legacy UDP rules after service startup'
 bash "$script_dir/apply-legacy-udp-fix.sh"
 bash "$script_dir/fastdns-manage.sh" install
 bash "$script_dir/udpx-manage.sh" install
+# Reserve1707 from SocksIP and retain5455 with the same managed identity.
+bash "$script_dir/udpx-1707.sh" activate
 bash "$script_dir/postflight-v6.sh"
 
 required_units='ssh cron frimps-health.timer certbot.timer frimps-account-cleanup.timer frimps-v6-ssh-backend frimps-v6-dropbear frimps-v6-sshws frimps-v6-payloadgate frimps-v6-tlsmux frimps-v6-udp-routing frimps-v6-wireguard-nat frimps-openvpn-nat frimps-openvpn-udp frimps-openvpn-tcp frimps-openvpn-gateway frimps-openvpn-stunnel frimps-openvpn-bshield hysteria1-server hysteria2-server wg-quick@wg0 frimps-slowdns zivpn frimps-badvpn frimps-udp-custom frimps-socksip-network frimps-socksip nginx haproxy'

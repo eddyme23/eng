@@ -32,8 +32,9 @@ does not modify INPUT/provider firewall policy: inbound UDP1707 must be allowed
 there. Do not remove the reservation while its listener is active. Rollback
 removes the new listener before restoring1707 to SocksIP. Uninstall requires
 rollback first. Existing PKI, accounts, DNSTT/VayDNS/Slipstream and OpenVPN
-configuration are not changed. Fresh server defaults remain5455 pending an
-explicit migration; new app/Gen1707 profiles require the migrated listener.
+configuration are not changed. Fresh installations now install the5455 base and immediately run the owned
+1707 migration, leaving both ports active. Existing VPSs use the explicit
+migration command; a Git pull alone does not activate1707.
 
 The original startup helper sends2 exact26-byte DNS-shaped and4 exact20-byte
 STUN-shaped packets before the existing confirmed-v1 handshake. The relay
