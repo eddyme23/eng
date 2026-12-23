@@ -46,9 +46,26 @@ restart() {
 }
 backup() {
   umask 077
-  stamp="$(date -u +%Y%m%dT%H%M%SZ)"; out="/root/frimps-backup-$stamp.tgz"
-  tar -czf "$out" --ignore-failed-read /etc/slowdns /etc/frimps-v6 /etc/frimps-app-auth /etc/ssh /etc/hysteria1 /etc/hysteria2 /etc/zivpn /etc/openvpn /etc/wireguard /etc/systemd/system 2>/dev/null
-  chmod 600 "$out"; echo "Backup created: $out"
+  local stamp out partial path
+  local -a paths=(etc/frimps-v6 etc/ssh etc/systemd/system)
+  for path in "${paths[@]}"; do
+    [[ -d "/$path" ]] || { printf 'Required backup directory missing: /%s\n' "$path" >&2; return 1; }
+  done
+  for path in etc/slowdns etc/frimps-app-auth etc/hysteria1 etc/hysteria2 etc/zivpn \
+              etc/openvpn etc/wireguard etc/haproxy etc/nginx etc/letsencrypt \
+              etc/frimps-dns-dispatch var/lib/frimps-slipstream-test var/lib/frimps-udpx; do
+    [[ ! -e "/$path" ]] || paths+=("$path")
+  done
+  stamp="$(date -u +%Y%m%dT%H%M%SZ)" || return 1
+  partial="$(mktemp "/root/frimps-backup-$stamp.XXXXXXXX.partial")" || return 1
+  out="${partial%.partial}.tgz"
+  if ! tar -czf "$partial" -C / -- "${paths[@]}" ||
+     ! tar -tzf "$partial" >/dev/null || ! mv -- "$partial" "$out"; then
+    rm -f -- "$partial"
+    printf 'Backup failed. See the errors above.\n' >&2
+    return 1
+  fi
+  printf 'Backup created: %s\n' "$out"
 }
 cleanup_json() {
   local file="$1" key="$2" script="$3" today value

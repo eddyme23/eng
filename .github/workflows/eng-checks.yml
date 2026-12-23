@@ -1,0 +1,31 @@
+name: ENG source checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  debian-12:
+    runs-on: ubuntu-latest
+    container: debian:12
+    steps:
+      - name: Install test dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git jq openssl libcrypt1 python3 python3-cryptography
+      - uses: actions/checkout@v4
+      - name: Check installer syntax and preflight
+        run: |
+          bash -n install-frimps.sh
+          bash -n maintenance-v6.sh
+          bash os-preflight.sh
+      - name: Run routing and menu fixtures
+        run: |
+          python3 -m unittest discover -s tests -p 'menu_services_test.py'
+          python3 -m unittest discover -s tests -p 'optional_protocols_menu_test.py'
+          python3 -m unittest discover -s tests -p 'default_transports_test.py'
+          python3 -m unittest discover -s tests -p 'xray_manager_test.py'
+          python3 -m unittest discover -s tests -p 'openvpn_certificate_policy_test.py'

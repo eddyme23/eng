@@ -49,3 +49,27 @@ bash ./install-frimps.sh
 | BadVPN | 7300 |
 
 Menu: `menu`
+
+### Read-only abuse audit
+
+Run `python3 ./abuse-audit.py` as root for listeners, HAProxy routes,
+supported account identifiers and expiry, Xray outbound rules, and SSH
+authentication counts from the existing journal. Use --since to narrow the
+journal window. The report contains account names and is for private review.
+The audit does not collect raw log messages. It reads available in-memory Xray
+usage counters without resetting them.
+
+### Fresh installs, upgrades and backups
+
+- Fresh installation targets Debian 12. Run `bash ./os-preflight.sh` to inspect
+  another host's package candidates and runtime before compatibility testing.
+- The packaged OpenVPN auth hooks verify existing password hashes with the
+  system libcrypt library. This also works on Python versions without the
+  Python `crypt` module. Existing VPS hooks are left in place by a source update.
+- For menu-only updates, replace the installed menu from the reviewed checkout.
+  A full refresh also installs helpers and runs service setup.
+- For component updates, follow the protocol document and keep the previous
+  working configuration until the component passes its audit and a client test.
+- Run `bash ./maintenance-v6.sh backup` to create a private backup. Inspect its
+  file list with `tar -tzf` and test restoration on a spare VPS before depending
+  on it for disaster recovery. The archive contains credentials and private keys.

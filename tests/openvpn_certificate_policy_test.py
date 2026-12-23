@@ -2,6 +2,7 @@ import datetime as dt
 import importlib.util
 import json
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -44,8 +45,11 @@ class Policy(unittest.TestCase):
         with self.assertRaises(ValueError):p.authenticate(self.root,self.credentials,self.env,self.now)
 
     def test_password_branch_has_no_certificate_fallback(self):
-        import crypt
-        users=[dict(name='shared',passwordHash=crypt.crypt('correct',crypt.mksalt(crypt.METHOD_SHA512)),expiresAt='2026-12-23')]
+        stored_hash = subprocess.check_output(
+            ['openssl', 'passwd', '-6', '-salt', 'engtest', '-stdin'],
+            input='correct\n', text=True,
+        ).strip()
+        users=[dict(name='shared',passwordHash=stored_hash,expiresAt='2026-12-23')]
         store=self.root/'openvpn-users.json';store.write_text(json.dumps(users))
         for env in ({},self.env):
             self.credentials.write_text('shared\ncorrect\n')
@@ -55,6 +59,12 @@ class Policy(unittest.TestCase):
         users[0]['expiresAt']='2026-12-22';store.write_text(json.dumps(users))
         self.credentials.write_text('shared\ncorrect\n')
         self.assertFalse(p.authenticate(self.root,self.credentials,self.env,self.now))
+
+    def test_password_only_rejects_empty_credentials_and_disabled_hash(self):
+        self.credentials.write_text('')
+        self.assertFalse(p.authenticate(
+            self.root, self.credentials, self.env, self.now, password_only=True))
+        self.assertFalse(p.password_matches('whatever', '*0'))
 
     def test_password_connect_clears_stale_certificate_tuple(self):
         env=dict(self.env,trusted_ip='127.0.0.1',trusted_port='12345',ifconfig_pool_remote_ip='10.9.0.2')

@@ -6,6 +6,7 @@ client EKU, validity and CRL before these hooks; the registry is an additional
 authorization boundary. No certificate can override bad supplied credentials.
 """
 import argparse
+import ctypes
 import datetime as dt
 import hashlib
 import hmac
@@ -49,7 +50,21 @@ def certificate(state,env,now=None):
     return record
 
 
-def authenticate(state,credential_file,env,now=None):
+def password_matches(password, expected):
+    # Debian and Ubuntu provide libcrypt.so.1 independently of Python's
+    # removed crypt module. Each OpenVPN hook runs in its own process.
+    if (not isinstance(expected, str) or not expected or expected.startswith(('!', '*'))
+            or '\0' in password or '\0' in expected):
+        return False
+    crypt = ctypes.CDLL('libcrypt.so.1').crypt
+    crypt.argtypes = (ctypes.c_char_p, ctypes.c_char_p)
+    crypt.restype = ctypes.c_char_p
+    encoded = expected.encode('ascii')
+    actual = crypt(password.encode('utf-8'), encoded)
+    return actual is not None and hmac.compare_digest(actual, encoded)
+
+
+def authenticate(state,credential_file,env,now=None,password_only=False):
     # OpenVPN via-file emits empty lines when auth-user-pass was omitted.
     raw=Path(credential_file).read_text()
     if len(raw)>16384:raise ValueError('Oversized credentials')
@@ -59,14 +74,15 @@ def authenticate(state,credential_file,env,now=None):
         # Preserve the existing password store/expiry semantics. If a cert was
         # presented, it must also be a registered client certificate.
         if env.get('tls_digest_sha256_0'):certificate(state,env,now)
-        import crypt
         users=load(Path(state)/'openvpn-users.json')
         user=next((u for u in users if u['name']==username),None)
-        today=(now or dt.datetime.now(dt.timezone.utc)).date().isoformat()
+        if now is None:
+            now = dt.datetime.now() if password_only else dt.datetime.now(dt.timezone.utc)
+        today = now.date().isoformat()
         if not user or user['expiresAt']<today:return False
-        expected=user['passwordHash']
-        actual=crypt.crypt(password,expected)
-        return bool(actual) and hmac.compare_digest(actual,expected)
+        return password_matches(password,user['passwordHash'])
+    if password_only:
+        return False
     certificate(state,env,now)
     return True
 
@@ -105,11 +121,14 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--state-dir',default='/etc/frimps-v6')
     parser.add_argument('--instance',choices=['udp','tcp'],default='udp')
-    parser.add_argument('action',choices=['auth','tls','connect','disconnect'])
+    parser.add_argument('action',choices=['auth','password-only','tls','connect','disconnect'])
     parser.add_argument('arguments',nargs='*')
     args=parser.parse_args();env=dict(os.environ,_eng_instance=args.instance)
-    if args.action=='auth':
-        if len(args.arguments)!=1 or not authenticate(args.state_dir,args.arguments[0],env):return 1
+    if args.action in ('auth', 'password-only'):
+        password_only = args.action == 'password-only'
+        if len(args.arguments)!=1 or not authenticate(
+                args.state_dir,args.arguments[0],{} if password_only else env,password_only=password_only):
+            return 1
     elif args.action=='tls':
         if not args.arguments:raise ValueError('Missing certificate depth')
         if int(args.arguments[0])==0:certificate(args.state_dir,env)

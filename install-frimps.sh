@@ -30,10 +30,15 @@ ask() {
 
 [[ $EUID -eq 0 ]] || die 'run as root'
 
+[[ -r /etc/os-release ]] || die 'cannot identify the operating system'
+# shellcheck disable=SC1091
+source /etc/os-release
+[[ "${ID:-}:${VERSION_ID:-}" == debian:12 ]] || die 'this installer currently supports Debian 12 only'
+
 # The one-line raw GitHub invocation runs a copy without the companion files.
 # Bootstrap the complete, reviewable repository before doing any installation.
 if [[ ! -f "$script_dir/install-v6.sh" ]]; then
-  command -v apt-get >/dev/null || die 'supported only on Debian 12'
+  command -v apt-get >/dev/null || die 'apt-get is required'
   note 'Fetching the Frimps repository'
   apt-get update
   DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certificates curl git
@@ -47,11 +52,6 @@ if [[ ! -f "$script_dir/install-v6.sh" ]]; then
   fi
   exec bash "$repo_dir/install-frimps.sh" --from-repository
 fi
-
-[[ -r /etc/os-release ]] || die 'cannot identify the operating system'
-# shellcheck disable=SC1091
-source /etc/os-release
-[[ "${ID:-}" == debian && "${VERSION_ID:-}" == 12 ]] || die 'this installer currently supports Debian 12 only'
 
 note 'Frimps fresh-server setup'
 printf 'Cloudflare DNS validation is used to issue a certificate for the primary domain.\n\n'
@@ -122,29 +122,24 @@ note 'Installing Debian dependencies'
 apt-get update
 DEBIAN_FRONTEND=noninteractive apt-get install -y \
   ca-certificates curl wget git jq openssl unzip tar \
-  iproute2 nftables net-tools procps dnsutils cron \
+  iproute2 nftables net-tools procps bind9-dnsutils cron libcrypt1 \
   nginx haproxy dropbear-bin openssh-server openvpn easy-rsa stunnel4 \
   nodejs npm golang-go wireguard-tools python3 python3-cryptography \
   certbot python3-certbot-dns-cloudflare
 
 download_release_asset() {
-  local owner="$1" repo="$2" asset="$3" destination="$4" meta url digest actual
-  meta="$(mktemp)"
-  curl -fsSL --retry 3 "https://api.github.com/repos/$owner/$repo/releases/latest" -o "$meta"
-  url="$(jq -r --arg asset "$asset" '.assets[] | select(.name == $asset) | .browser_download_url' "$meta")"
-  digest="$(jq -r --arg asset "$asset" '.assets[] | select(.name == $asset) | .digest // empty' "$meta" | sed 's/^sha256://')"
-  [[ "$url" == https://* && "$digest" =~ ^[a-fA-F0-9]{64}$ ]] || die "verified release asset is unavailable: $owner/$repo/$asset"
-  curl -fL --retry 3 -o "$destination" "$url"
+  local owner="$1" repo="$2" tag="$3" asset="$4" digest="$5" destination="$6" actual
+  curl -fL --retry 3 -o "$destination" "https://github.com/$owner/$repo/releases/download/$tag/$asset"
   actual="$(sha256sum "$destination" | awk '{print $1}')"
   [[ "$actual" == "$digest" ]] || die "SHA-256 verification failed for $asset"
-  rm -f "$meta"
 }
 
 install_hysteria2() {
   command -v hysteria >/dev/null 2>&1 && return
   note 'Installing verified Hysteria 2 release'
   local temp; temp="$(mktemp -d)"
-  download_release_asset apernet hysteria hysteria-linux-amd64 "$temp/hysteria"
+  download_release_asset apernet hysteria app/v2.14.1 hysteria-linux-amd64 \
+    365d2ad2c8c3c5318930ed85f9ed2c204154af4159da327d44253f66fc200115 "$temp/hysteria"
   install -m 755 "$temp/hysteria" /usr/local/bin/hysteria
   hysteria version >/dev/null
   rm -rf "$temp"
@@ -153,11 +148,9 @@ install_hysteria2() {
 install_singbox() {
   command -v sing-box >/dev/null 2>&1 && return
   note 'Installing verified sing-box release'
-  local temp version asset; temp="$(mktemp -d)"
-  version="$(curl -fsSL --retry 3 https://api.github.com/repos/SagerNet/sing-box/releases/latest | jq -r '.tag_name')"
-  [[ "$version" =~ ^v[0-9] ]] || die 'could not determine sing-box release'
-  asset="sing-box_${version#v}_linux_amd64.deb"
-  download_release_asset SagerNet sing-box "$asset" "$temp/sing-box.deb"
+  local temp; temp="$(mktemp -d)"
+  download_release_asset SagerNet sing-box v1.14.11 sing-box_1.14.11_linux_amd64.deb \
+    804509e76b4c4b5fe75cf17c016a2f9849233f0482811e86a99097be678653e6 "$temp/sing-box.deb"
   dpkg -i "$temp/sing-box.deb" || apt-get -f install -y
   sing-box version >/dev/null
   rm -rf "$temp"

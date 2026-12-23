@@ -2,6 +2,7 @@
 set -euo pipefail
 
 state_dir="${V6_STATE_DIR:-/etc/frimps-v6}"
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 domain="${V6_DOMAIN:-}"
 cert_file="${V6_CERT_FILE:-/etc/certificates/main.crt}"
 key_file="${V6_KEY_FILE:-/etc/certificates/main.key}"
@@ -28,17 +29,10 @@ chmod 600 /etc/openvpn/easy-rsa/pki/private/server.key /etc/openvpn/tls-crypt.ke
 [[ -f "$state_dir/openvpn-users.json" ]] || printf '[]\n' > "$state_dir/openvpn-users.json"
 chmod 600 "$state_dir/openvpn-users.json"
 
+install -m 700 "$script_dir/openvpn-auth-policy.py" /usr/local/libexec/frimps-v6-openvpn-password-policy.py
 cat > /usr/local/libexec/frimps-v6-openvpn-auth <<'EOF'
-#!/usr/bin/env python3
-import crypt, datetime, json, sys
-try:
-  username, password = open(sys.argv[1]).read().splitlines()[:2]
-  users = json.load(open('/etc/frimps-v6/openvpn-users.json'))
-  user = next((u for u in users if u['name'] == username), None)
-  ok = user and user['expiresAt'] >= datetime.date.today().isoformat() and crypt.crypt(password, user['passwordHash']) == user['passwordHash']
-  sys.exit(0 if ok else 1)
-except Exception:
-  sys.exit(1)
+#!/usr/bin/env bash
+exec /usr/local/libexec/frimps-v6-openvpn-password-policy.py password-only "$@"
 EOF
 chmod 700 /usr/local/libexec/frimps-v6-openvpn-auth
 
