@@ -41,6 +41,17 @@ class MenuServicesTest(unittest.TestCase):
             result = self.run_shell(code)
             self.assertEqual(result.stdout.count('Not installed'), 2)
 
+    def test_udpx_setup_is_in_service_controls_not_account_actions(self):
+        source=(ROOT/'menu-v6.sh').read_text(encoding='utf-8')
+        account=source[source.index('openvpn_menu() {'):source.index('hysteria1_menu() {')]
+        self.assertNotIn("item 9 'Install / verify UDPx transport'",account)
+        self.assertIn("item 11 'OpenVPN certificate accounts'",account)
+        code=('set -u\nRED= GREEN= YELLOW= BLUE= CYAN= WHITE= BOLD= NC=\n'+self.menu_functions()
+              +'\nscript_dir=/fixture; clear() { :; }; pause() { :; }; bash() { printf "CALL %s\\n" "$*"; }; maintenance_menu')
+        result=self.run_shell(code,'12\n00\n')
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertIn('CALL /fixture/udpx-manage.sh install',result.stdout)
+
     def test_icmp_log_option_uses_owned_service_handler(self):
         code = ('set -u\nRED= GREEN= YELLOW= BLUE= CYAN= WHITE= BOLD= NC=\n' + self.menu_functions()
                 + '\nscript_dir=/fixture; clear() { :; }; pause() { :; }; '

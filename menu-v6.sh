@@ -222,7 +222,7 @@ openvpn_certificate_menu() {
 openvpn_menu() {
   while true; do
     clear; menu_title 'OPENVPN ACCOUNT MANAGEMENT'
-    item 1 'Create OpenVPN account'; item 2 'Renew OpenVPN account'; item 3 'Reset OpenVPN password'; item 4 'Delete OpenVPN account'; item 5 'List OpenVPN accounts'; item 6 'Show generator details'; item 7 'Show generic .ovpn profile'; item 8 'Remove expired OpenVPN accounts'; item 9 'Install / verify UDPx transport'; item 10 'Show UDPx Gen details'; item 11 'OpenVPN certificate accounts'; back_item
+    item 1 'Create OpenVPN account'; item 2 'Renew OpenVPN account'; item 3 'Reset OpenVPN password'; item 4 'Delete OpenVPN account'; item 5 'List OpenVPN accounts'; item 6 'Show generator details'; item 7 'Show generic .ovpn profile'; item 8 'Remove expired OpenVPN accounts'; item 10 'Show UDPx Gen details'; item 11 'OpenVPN certificate accounts'; back_item
     read_menu_option x '  ► Option: ' || return
     case "$x" in
       1) ask_account; V6_DOMAIN="$(primary_domain)" bash "$script_dir/openvpn-accounts.sh" create "$account" "$validity"; pause ;;
@@ -233,7 +233,7 @@ openvpn_menu() {
       6) bash "$script_dir/openvpn-accounts.sh" generator; pause ;;
       7) cat /etc/openvpn/client-template.ovpn 2>/dev/null || echo 'OpenVPN is not installed.'; pause ;;
       8) bash "$script_dir/openvpn-accounts.sh" cleanup; pause ;;
-      9) bash "$script_dir/udpx-manage.sh" install && bash "$script_dir/udpx-1707.sh" activate; pause ;;
+      9) echo 'UDPx setup / repair moved to main menu09 Service Controls ->12.'; pause ;;
       10) bash "$script_dir/udpx-manage.sh" details; pause ;;
       11) openvpn_certificate_menu ;;
       0) return ;; *) echo 'Invalid option.'; sleep 1 ;;
@@ -318,10 +318,10 @@ utilities_menu() {
 maintenance_menu() {
   while true; do
     clear; menu_title 'SERVICE CONTROLS'
-    item 1 'Restart SSH services'; item 2 'Restart UDP services'; item 3 'Restart OpenVPN services'; item 4 'Restart WireGuard'; item 5 'Restart all Frimps services'; item 6 'Create managed-state backup'; item 7 'Remove expired managed accounts'; item 8 'View protocol logs'; item 9 'Start service'; item 10 'Stop service'; item 11 'Service status'; back_item
+    item 1 'Restart SSH services'; item 2 'Restart UDP services'; item 3 'Restart OpenVPN services'; item 4 'Restart WireGuard'; item 5 'Restart all Frimps services'; item 6 'Create managed-state backup'; item 7 'Remove expired managed accounts'; item 8 'View protocol logs'; item 9 'Start service'; item 10 'Stop service'; item 11 'Service status'; item 12 'Install / verify UDPx transport'; back_item
     read_menu_option x '  ► Option: ' || return
     case "$x" in
-      1) bash "$script_dir/maintenance-v6.sh" restart ssh; pause;; 2) bash "$script_dir/maintenance-v6.sh" restart udp; pause;; 3) bash "$script_dir/maintenance-v6.sh" restart openvpn; pause;; 4) bash "$script_dir/maintenance-v6.sh" restart wireguard; pause;; 5) read -r -p 'Restart all managed services? [y/N] ' confirm; [[ "$confirm" =~ ^[Yy]$ ]] && bash "$script_dir/maintenance-v6.sh" restart all; pause;; 6) bash "$script_dir/maintenance-v6.sh" backup; pause;; 7) read -r -p 'Remove expired managed accounts? [y/N] ' confirm; [[ "$confirm" =~ ^[Yy]$ ]] && bash "$script_dir/maintenance-v6.sh" cleanup; pause;; 8) protocol_logs_menu;; 9) service_state_menu start;; 10) service_state_menu stop;; 11) service_state_menu status;; 0) return;; *) printf '%bInvalid option.%b\n' "$RED" "$NC"; sleep 1;;
+      1) bash "$script_dir/maintenance-v6.sh" restart ssh; pause;; 2) bash "$script_dir/maintenance-v6.sh" restart udp; pause;; 3) bash "$script_dir/maintenance-v6.sh" restart openvpn; pause;; 4) bash "$script_dir/maintenance-v6.sh" restart wireguard; pause;; 5) read -r -p 'Restart all managed services? [y/N] ' confirm; [[ "$confirm" =~ ^[Yy]$ ]] && bash "$script_dir/maintenance-v6.sh" restart all; pause;; 6) bash "$script_dir/maintenance-v6.sh" backup; pause;; 7) read -r -p 'Remove expired managed accounts? [y/N] ' confirm; [[ "$confirm" =~ ^[Yy]$ ]] && bash "$script_dir/maintenance-v6.sh" cleanup; pause;; 8) protocol_logs_menu;; 9) service_state_menu start;; 10) service_state_menu stop;; 11) service_state_menu status;; 12) bash "$script_dir/udpx-manage.sh" install; pause;; 0) return;; *) printf '%bInvalid option.%b\n' "$RED" "$NC"; sleep 1;;
     esac
   done
 }
