@@ -118,7 +118,7 @@ show_ports() {
   read -r total2 idle2 < <(awk '/^cpu / {t=0; for(i=2;i<=NF;i++) t+=$i; print t,$5; exit}' /proc/stat)
   work=$((total2-total)); ((work>0)) && cpu="$(awk -v i="$idle2" -v p="$idle" -v t="$work" 'BEGIN {printf "%.1f%%", 100-(i-p)*100/t}')" || cpu='n/a'
   line
-  printf '              %b>>>>  🐉  FRIMPS  ★  PLUS  🐉  <<<<%b\n' "$YELLOW" "$NC"
+  printf '              %b>>>>  🐉  GURUZ  ★  SCRIPT  🐉  <<<<%b\n' "$YELLOW" "$NC"
   line
   printf '  %b%-7s%b %-18s  %b%-6s%b %-12s  %b%-7s%b %s\n' "$WHITE" "OS:" "$NC" "$os_name" "$WHITE" "Arch:" "$NC" "$arch" "$WHITE" "Cores:" "$NC" "$cores"
   printf '  %b%-7s%b %-18s  %b%-6s%b %-12s  %b%-7s%b %bONLINE%b\n' "$WHITE" "IP:" "$NC" "$server_ip" "$WHITE" "Time:" "$NC" "$now" "$WHITE" "Status:" "$NC" "$GREEN" "$NC"
@@ -126,7 +126,7 @@ show_ports() {
   port_row 'SSH:' '22 , 143' 'DNSTT:' '53 UDP'
   port_row 'SSL:' '443' 'SSH WS TLS:' '443'
   port_row 'SSH Payload:' '80, 8080, 8880' 'Hysteria 2:' '443 UDP'
-  port_row 'SSH WS:' '80,8080,8880,2082,2086' 'BadVPN:' '7300 TCP (local)'
+  port_row 'SSH WS:' '80,8080,8880,2082,2086' 'BadVPN:' '7300 TCP'
   port_row 'Hysteria 1:' '20000-50000' 'ZiVPN:' '6000-19999'
   local socksip_display='1195-3999 UDP'
   if [[ -s "$state_dir/udpx-1707-reservation.json" ]] && jq -e '.schema == 1 and .owner == "eng-udpx-1707" and .port == 1707' "$state_dir/udpx-1707-reservation.json" >/dev/null 2>&1; then
@@ -204,11 +204,11 @@ openvpn_certificate_menu() {
   while true; do
     clear; menu_title 'OPENVPN CERTIFICATE ACCOUNTS'
     item 1 'Create unique device certificate'
-    item 2 'Renew / replace certificate'
+    item 2 'Renew certificate'
     item 3 'Revoke certificate and its active sessions'
-    item 4 'List certificate identities'
+    item 4 'List certificate account'
     item 5 'Export private certificate bundle for Gen'
-    item 6 'Delete certificate account (revoke + disconnect first)'
+    item 6 'Delete certificate account'
     back_item
     read_menu_option x '  ► Option: ' || return
     case "$x" in
