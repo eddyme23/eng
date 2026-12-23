@@ -89,7 +89,7 @@ class MenuServicesTest(unittest.TestCase):
                                ('09\n00\n', 'SERVICE_CONTROLS'),
                                ('10\n00\n', 'CALL /fixture/maintenance-v6.sh backup'),
                                ('11\n00\n', 'UTILITIES'), ('12\n00\n', 'SETTINGS'),
-                               ('13\ny\n00\n', 'REBOOT'), ('15\n00\n', 'OPTIONAL_PROTOCOLS')]:
+                               ('13\ny\n00\n', 'REBOOT'), ('14\n00\n', 'OPTIONAL_PROTOCOLS')]:
             with self.subTest(data=data):
                 result = self.run_shell(harness, data)
                 self.assertEqual(result.returncode, 0, result.stderr)

@@ -493,8 +493,7 @@ while true; do
   item 11 'System Utilities (BBR / Netflix)'
   item 12 'Advanced Settings (domain / obfuscation)'
   item 13 'Reboot Server'
-  item 14 'MasterDNS setup / Gen details'
-  item 15 'Optional protocol setup (Slipstream / MasterDNS / ICMP)'
+  item 14 'Optional protocol setup (Slipstream / MasterDNS / ICMP)'
   printf '  [%b00%b] %bExit%b\n' "$RED" "$NC" "$BOLD" "$NC"
   echo
   read_menu_option choice '  ► Select an option: ' || exit 0
@@ -512,8 +511,7 @@ while true; do
     11) utilities_menu ;;
     12) settings_menu ;;
     13) read -r -p 'Reboot server now? [y/N] ' confirm; [[ "$confirm" =~ ^[Yy]$ ]] && reboot ;;
-    14) masterdns_menu ;;
-    15) optional_protocols_menu ;;
+    14) optional_protocols_menu ;;
     0) exit 0 ;;
     *) echo 'Invalid option.'; sleep 1 ;;
   esac
