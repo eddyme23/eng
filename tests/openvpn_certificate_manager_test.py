@@ -65,6 +65,38 @@ class Manager(unittest.TestCase):
             self.assertTrue(m.REGISTRY.exists())
             self.assertFalse(any('frimps-udpx.service' in command for command in calls))
 
+    def test_delete_revokes_and_disconnects_before_removing_files(self):
+        identity='engcert-'+'a'*32
+        for failure in (False,True):
+            with tempfile.TemporaryDirectory() as tmp,contextlib.ExitStack() as stack:
+                root=Path(tmp)
+                for name in ('STATE','REGISTRY','CLIENTS','PKI'):
+                    stack.enter_context(patch.object(m,name,root/name))
+                record=dict(id=identity,fingerprint='abc',serial='ab12',status='active')
+                m.save(m.REGISTRY,dict(schema=1,owner='eng-openvpn-certificates',certificates=[record,dict(id='other',fingerprint='other',status='active')]))
+                files=[m.CLIENTS/(identity+'.key'),m.CLIENTS/(identity+'.crt'),m.PKI/'private'/(identity+'.key'),m.PKI/'reqs'/(identity+'.req')]
+                public=m.PKI/'issued'/(identity+'.crt')
+                archives=m.PKI/'revoked'
+                files.extend([archives/'private_by_serial'/'00AB12.key',archives/'reqs_by_serial'/'AB12.req'])
+                other=archives/'private_by_serial'/'AB13.key'
+                for path in files+[public,other]:path.parent.mkdir(parents=True,exist_ok=True);path.write_text('fixture')
+                def revoke(name):
+                    self.assertEqual(name,identity)
+                    self.assertTrue(all(p.exists() for p in files))
+                    if failure:raise ValueError('active disconnect failed')
+                stack.enter_context(patch.object(m,'revoke',side_effect=revoke))
+                stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
+                if failure:
+                    with self.assertRaisesRegex(ValueError,'disconnect failed'):m.delete(identity)
+                    self.assertTrue(all(p.exists() for p in files))
+                    self.assertEqual(len(m.registry()['certificates']),2)
+                else:
+                    m.delete(identity)
+                    self.assertTrue(all(not p.exists() for p in files))
+                    self.assertTrue(public.exists())
+                    self.assertTrue(other.exists())
+                    self.assertEqual([r['id'] for r in m.registry()['certificates']],['other'])
+
     def test_targeted_kill_uses_client_id_not_empty_or_shared_name(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);sessions=root/'openvpn-certificate-sessions';sessions.mkdir()

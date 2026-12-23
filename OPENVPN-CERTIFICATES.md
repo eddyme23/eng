@@ -43,6 +43,7 @@ umask 077
 bash ./openvpn-certificates.sh export ID > /root/private-openvpn-certificate.json
 bash ./openvpn-certificates.sh renew ID DAYS
 bash ./openvpn-certificates.sh revoke ID
+bash ./openvpn-certificates.sh delete ID
 bash ./openvpn-certificates.sh audit
 bash ./openvpn-certificates.sh rollback
 ```
@@ -81,3 +82,10 @@ recovery passed. The real expiry sweep ran successfully every60seconds. Japan
 password app regression passed; live USA password coexistence was not separately
 measured. Cellular handover was inconclusive. Live expiry/revocation, complete
 fresh-install/reboot and Play release acceptance remain unverified.
+
+Delete (certificate menu08) first completes revocation and matching active-session
+removal. Only then does it remove the account entry, private client keys, exported
+client certificate and request/session records. Failures keep the revoked account
+for retry. The PKI index, revoked public certificate and CRL remain for revocation
+history; existing private backup archives are not erased. Other accounts and CA
+material are not removed.

@@ -52,6 +52,14 @@ class MenuServicesTest(unittest.TestCase):
         self.assertEqual(result.returncode,0,result.stderr)
         self.assertIn('CALL /fixture/udpx-manage.sh install',result.stdout)
 
+    def test_openvpn_certificate_delete_requires_confirmation(self):
+        for confirm,expected in [('y',True),('n',False)]:
+            code=('set -u\nRED= GREEN= YELLOW= BLUE= CYAN= WHITE= BOLD= NC=\n'+self.menu_functions()
+                  +'\nscript_dir=/fixture; clear() { :; }; pause() { :; }; pick_openvpn_certificate() { account=engcert-test; }; bash() { printf "CALL %s\\n" "$*"; }; openvpn_certificate_menu')
+            result=self.run_shell(code,'08\n'+confirm+'\n00\n')
+            self.assertEqual(result.returncode,0,result.stderr)
+            self.assertEqual('CALL /fixture/openvpn-certificates.sh delete engcert-test' in result.stdout,expected)
+
     def test_icmp_log_option_uses_owned_service_handler(self):
         code = ('set -u\nRED= GREEN= YELLOW= BLUE= CYAN= WHITE= BOLD= NC=\n' + self.menu_functions()
                 + '\nscript_dir=/fixture; clear() { :; }; pause() { :; }; '

@@ -291,19 +291,48 @@ def revoke(identity):
     print('Certificate revoked and matching active sessions disconnected: '+identity)
 
 
+def delete(identity):
+    if not re.fullmatch(r'engcert-[0-9a-f]{32}',identity):raise ValueError('Invalid certificate identity')
+    _,record=find(identity)
+    files=[CLIENTS/(identity+'.key'),CLIENTS/(identity+'.crt'),PKI/'private'/(identity+'.key'),PKI/'reqs'/(identity+'.req')]
+    sessions=[]
+    for path in (STATE/'openvpn-certificate-sessions').glob('*.json'):
+        if path.is_symlink():raise ValueError('Refusing symlink in session records')
+        if json.loads(path.read_text()).get('fingerprint')==record['fingerprint']:sessions.append(path)
+    for path in files:
+        if path.is_symlink() or (path.exists() and not path.is_file()):raise ValueError('Unexpected certificate file: '+str(path))
+    # Any CRL/active-disconnect failure leaves the revoked entry and all files
+    # available for inspection/retry. Never delete first or kill by shared CN.
+    revoke(identity)
+    # EasyRSA moves revoked private material into serial-named archives.
+    # Remove only this serial's archived key/request, retaining its public cert.
+    for directory,suffix in (('private_by_serial','.key'),('reqs_by_serial','.req')):
+        for path in (PKI/'revoked'/directory).glob('*'+suffix):
+            if path.stem.lower().lstrip('0')==record['serial'].lower().lstrip('0'):
+                if path.is_symlink() or not path.is_file():raise ValueError('Unexpected revoked private file')
+                files.append(path)
+    for path in files+sessions:path.unlink(missing_ok=True)
+    data,_=find(identity)
+    data['certificates']=[r for r in data['certificates'] if r['id']!=identity]
+    save(REGISTRY,data)
+    # Keep the PKI index, revoked public certificate and CRL: deleting the
+    # revocation history would permit unsafe serial reuse or lose audit state.
+    print('Certificate account deleted after revocation and session removal: '+identity)
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     sub=parser.add_subparsers(dest='action',required=True)
     for action in ('enable','audit','list','cleanup','rollback'):sub.add_parser(action)
     create_parser=sub.add_parser('create');create_parser.add_argument('label');create_parser.add_argument('days',type=int)
-    for action in ('export','revoke'):sub.add_parser(action).add_argument('identity')
+    for action in ('export','revoke','delete'):sub.add_parser(action).add_argument('identity')
     renew_parser=sub.add_parser('renew');renew_parser.add_argument('identity');renew_parser.add_argument('days',type=int)
     args=parser.parse_args()
     if sys.platform!='linux' or os.geteuid()!=0:raise ValueError('Run as root on Linux')
     os.umask(0o077);STATE.mkdir(parents=True,exist_ok=True,mode=0o700)
     with open(STATE/'.openvpn-accounts.lock','w') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX)
-        if args.action in ('create','renew','export','revoke','cleanup') and not MANAGED.exists():raise ValueError('Enable managed certificate support first')
+        if args.action in ('create','renew','export','revoke','delete','cleanup') and not MANAGED.exists():raise ValueError('Enable managed certificate support first')
         if args.action=='enable':enable()
         elif args.action=='rollback':rollback()
         elif args.action=='audit':audit()
@@ -315,6 +344,7 @@ def main():
             print('Renewal replacement identity: '+replacement)
         elif args.action=='export':export(args.identity)
         elif args.action=='revoke':revoke(args.identity)
+        elif args.action=='delete':delete(args.identity)
         elif args.action=='cleanup':
             for record in registry()['certificates']:
                 if record.get('revocationPending') or (record['status']=='active' and dt.datetime.fromisoformat(record['notAfter'])<=dt.datetime.now(dt.timezone.utc)):revoke(record['id'])
