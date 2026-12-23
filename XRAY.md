@@ -5,19 +5,19 @@ It does not replace a separately installed `xray` service. HTTP and REALITY
 listeners bind to loopback; the existing ENG gateway owns ports 80/443.
 Native Shadowsocks uses its own public TCP listener after an account is created.
 
-| Protocol | Transport | Direct NTLS | TLS | Path |
-|---|---|---|---|---|
-| VLESS | WebSocket | 80 | 443 | `/vless-ws` |
-| VLESS | HTTPUpgrade | 80 | 443 | `/vless-upgrade` |
-| VLESS | XHTTP | 80 | 443 | `/vless-xhttp` |
-| VMess | WebSocket | 80 | 443 | `/vmess-ws` |
-| VMess | HTTPUpgrade | 80 | 443 | `/vmess-upgrade` |
-| Trojan | WebSocket | not exported | 443 | `/trojan-ws` |
-| VLESS | TCP + REALITY + Vision | — | 443 | no HTTP path |
-| VLESS | gRPC | — | 443 | service `vless-grpc` |
-| VMess | gRPC | — | 443 | service `vmess-grpc` |
-| Trojan | gRPC | — | 443 | service `trojan-grpc` |
-| Shadowsocks 2022 | native TCP | 8388 | no outer TLS | no HTTP path |
+| Protocol | Transport | Public listener | Path |
+|---|---|---|---|
+| VLESS | WebSocket | 443 TLS | `/vless-ws` |
+| VLESS | HTTPUpgrade | 443 TLS | `/vless-upgrade` |
+| VLESS | XHTTP | 443 TLS | `/vless-xhttp` |
+| VMess | WebSocket | 443 TLS | `/vmess-ws` |
+| VMess | HTTPUpgrade | 443 TLS | `/vmess-upgrade` |
+| Trojan | WebSocket | 443 TLS | `/trojan-ws` |
+| VLESS | TCP + REALITY + Vision | 443 REALITY | no HTTP path |
+| VLESS | gRPC | 443 TLS | service `vless-grpc` |
+| VMess | gRPC | 443 TLS | service `vmess-grpc` |
+| Trojan | gRPC | 443 TLS | service `trojan-grpc` |
+| Shadowsocks 2022 | native TCP | 8388 native encrypted TCP | no HTTP path |
 
 gRPC uses HTTP/2, ALPN `h2` and nginx `grpc_pass`. Its service-name prefixes
 are separate from existing WebSocket/XHTTP/OpenVPN paths. No gRPC NTLS links
@@ -37,8 +37,10 @@ HTTP proxy. No native UDP listener or UDP firewall range is added. With no activ
 Shadowsocks accounts, the listener is omitted to prevent single-user server-key
 fallback after the last account expires or is deleted.
 
-The port-80 modes have no outer TLS. Ordinary VLESS NTLS has no encryption;
-VMess uses its own protocol encryption. Prefer TLS or REALITY when possible.
+Xray HTTP paths require TLS on port 443. The shared plain HTTP gateway rejects
+Xray paths, including requests with forwarded TLS headers. REALITY and native
+Shadowsocks exports remain available. Apply the Xray installer so both gateway
+binaries are updated together. This briefly interrupts shared gateway sessions.
 Transport availability is not a guarantee of carrier/CDN compatibility or
 permission to carry traffic under a provider's terms.
 
@@ -60,14 +62,14 @@ refresh alone does not install an absent Xray service.
 
 The installer requires ENG's existing Go, Python, curl, jq, unzip, HAProxy and
 nginx prerequisites. It verifies the pinned release archive SHA256 before
-installing. Existing connections through the payload gateway disconnect once
-while its updated binary is restarted. Xray itself starts with **no accounts**;
+installing. Existing connections through the payload gateway or TLS multiplexer
+disconnect when those services restart. Xray itself starts with **no accounts**;
 there is no default/test user or password.
 
 Fresh `install-frimps.sh` installations perform the same installation and
 require Xray and its expiry timer to be active and enabled at completion.
 
-For a separate direct NTLS hostname on first installation:
+For separate direct Shadowsocks and REALITY hostnames on first installation:
 
 ```bash
 bash ./xray-install.sh --domain direct.example.com --reality-domain reality.example.com
@@ -78,7 +80,7 @@ names pointing to this VPS. The default direct hostname is ENG's existing primar
 domain, and fresh installations use that existing direct hostname as the REALITY
 address too. A separate REALITY subdomain is optional and needs its own DNS-only
 record; installation does not create it. TLS links
-use ENG's existing primary domain and certificate, even if the NTLS alias differs.
+use ENG's existing primary domain and certificate.
 Use DNS-only for the TLS hostname too when you want direct TLS connections.
 The installer does not create or change DNS records or Cloudflare settings.
 Repeated installation preserves settings, REALITY keys, short ID and accounts.
@@ -157,15 +159,14 @@ Each exported link is displayed in its own labeled block with a blank line
 between blocks. Copy the URI line into the client or Gen; whitespace is never
 inserted inside the URI. Exported links contain private UUIDs/passwords/keys.
 VLESS output presents REALITY/Vision first (direct), XHTTP + TLS second (HTTP),
-and WebSocket + TLS third (compatibility). Remaining TLS and NTLS options remain
-available. VMess and Trojan display TLS WebSocket before their other options.
+and WebSocket + TLS third (compatibility). The other TLS options follow. VMess and Trojan display TLS WebSocket before their other options.
 This presentation expresses a recommended starting point, not a carrier speed
 ranking, automatic fallback or a change to existing client profiles. gRPC uses
 its own HTTP/2 multiplexing; leave additional Xray Mux off in clients. The four
 Desktop Android apps also disable extra Mux when generating standard gRPC
 profiles, as they already do for XHTTP; this requires rebuilt app releases.
 For VLESS, VMess and Trojan, put the appropriate link into
-the Gen's existing V2Ray port-80 or port-443 server field. Each field holds one
+the Gen's existing V2Ray port-443 server field. Each field holds one
 chosen configuration, so separate server entries can expose different transports.
 All four checked apps already have HTTPUpgrade/XHTTP parsing and configuration;
 their Gens preserve these server-link fields. No SSH certificate bundle changes
@@ -222,9 +223,9 @@ labels across inbounds. Keep the output private. Local processes can query this
 listener; do not publish or forward it. An existing server needs to regenerate
 its Xray config and restart Xray to apply the policy.
 
-Real Xray v26.10.31 and nginx 1.26.3 loopback tests authenticate and transfer data
-twice through all 16 advertised combinations, plus a second independent
-Shadowsocks identity (34 sessions), including gRPC/TLS and XHTTP/TLS over HTTP/2,
+The real Xray v26.10.31 and nginx 1.26.3 loopback fixture exercises authentication,
+transfer and reconnect through the TLS profiles, a second independent
+Shadowsocks identity, gRPC/TLS and XHTTP/TLS over HTTP/2,
 REALITY/Vision and native Shadowsocks 2022. TLS tests use
 an explicitly pinned temporary certificate and the exported Chrome fingerprint.
 Fresh/upgrade/rollback shell tests use private filesystem fixtures and simulated

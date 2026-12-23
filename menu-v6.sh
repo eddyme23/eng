@@ -149,7 +149,7 @@ show_ports() {
   port_row 'OVPN WS:' '80,8080,8880,443 TLS' 'WireGuard:' '4000 UDP'
   if [[ -s "$state_dir/xray-settings.json" ]]; then
     local shadowsocks_port
-    port_row 'Xray NTLS:' '80 TCP' 'Xray TLS:' '443 TCP'
+    port_row 'Xray TLS:' '443 TCP' 'REALITY:' '443 TCP'
     shadowsocks_port="$(jq -r '.shadowsocks.port // empty' "$state_dir/xray-settings.json")"
     if [[ $shadowsocks_port =~ ^[0-9]+$ ]]; then port_row 'gRPC TLS:' '443 TCP' 'SS2022:' "$shadowsocks_port TCP"; fi
   fi

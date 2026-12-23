@@ -17,7 +17,7 @@ TCP and UDP ports are separate namespaces. Configurable state is authoritative.
 | UDPx | UDP1707 only | Relay -> existing OpenVPN UDP1194; same key/accounts |
 | JTHCP / BHTTPv1 / BHTTPv2 | TCP90,8180,8081 default; `bhttp.env` | Shared frontend -> private19091(v1),19092(v2) |
 | HCR | TCP8881 plain /8444 TLS default; per-HCR env | Separate listeners; not DNS transports |
-| VLESS / VMess WS, HTTPUpgrade; VLESS XHTTP | TCP80 plain /443 TLS | Xray private13101-13106 |
+| VLESS / VMess WS, HTTPUpgrade; VLESS XHTTP | TCP443 TLS | Xray private13101-13106 |
 | VLESS / VMess / Trojan gRPC TLS | TCP443 HTTP/2 | Xray private13108-13110 |
 | VLESS REALITY | TCP443 | HAProxy -> private13107 |
 | Trojan WS | TCP443 TLS | Xray private13106 |

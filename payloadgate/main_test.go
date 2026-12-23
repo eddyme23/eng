@@ -11,6 +11,30 @@ import (
 	"time"
 )
 
+type tlsMuxFixtureConn struct{ net.Conn }
+
+func (tlsMuxFixtureConn) RemoteAddr() net.Addr {
+	return &net.TCPAddr{IP: net.IPv4(127, 0, 0, 2)}
+}
+
+func TestPlainXrayRequestRejectedEvenWithForwardedTLSHeader(t *testing.T) {
+	old := xrayRoutes
+	defer func() { xrayRoutes = old }()
+	xrayRoutes = map[string]string{"/vless-ws": "unused"}
+	server, client := net.Pipe()
+	defer client.Close()
+	client.SetDeadline(time.Now().Add(3 * time.Second))
+	go handle(server, "unused-ssh", "unused-ws", "unused-openvpn")
+	_, err := io.WriteString(client, "GET /vless-ws HTTP/1.1\r\nX-Forwarded-Proto: https\r\n\r\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, err := io.ReadAll(client)
+	if err != nil || !strings.HasPrefix(string(response), "HTTP/1.1 403 Forbidden\r\n") {
+		t.Fatalf("response %q error %v", response, err)
+	}
+}
+
 func TestXrayPathsDoNotCaptureSSHOrOpenVPN(t *testing.T) {
 	old := xrayRoutes
 	defer func() { xrayRoutes = old }()
@@ -57,7 +81,10 @@ func TestXrayForwardsHeaderAndBufferedBodyWithoutSSHIdentification(t *testing.T)
 	server, client := net.Pipe()
 	defer client.Close()
 	done := make(chan struct{})
-	go func() { defer close(done); handle(server, "unused-ssh", "unused-ws", "unused-openvpn") }()
+	go func() {
+		defer close(done)
+		handle(tlsMuxFixtureConn{server}, "unused-ssh", "unused-ws", "unused-openvpn")
+	}()
 	client.SetDeadline(time.Now().Add(3 * time.Second))
 	if _, err := io.WriteString(client, request); err != nil {
 		t.Fatal(err)

@@ -114,6 +114,13 @@ func handle(client net.Conn, sshTarget, wsTarget, openvpnTarget string) {
 	openvpn := len(request) >= 2 && request[0] == "GET" && request[1] == "/openvpn"
 	xray := xrayTarget(request)
 	if xray != "" {
+		peer, ok := client.RemoteAddr().(*net.TCPAddr)
+		if !ok || !peer.IP.Equal(net.IPv4(127, 0, 0, 2)) {
+			_, _ = io.WriteString(client, "HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n")
+			return
+		}
+	}
+	if xray != "" {
 		target = xray
 	} else if openvpn {
 		target = openvpnTarget

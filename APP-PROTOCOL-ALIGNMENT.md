@@ -21,7 +21,7 @@ it does not establish that every protocol works on every deployed VPS/carrier.
 | BHTTP | 90/8180/8081 | BhttpHost/BhttpPort/BhttpUsername/BhttpPassword; BhttpVersion1 or2; v2 requires the shared frontend (enabled by default on fresh install) |
 | HCR | NTLS8881 / TLS8444 | HcrProfile / configured TLS variant; existing OpenSSH account policy |
 | UDP Custom | Public UDP50001-65535 ->36717 | UdpCustomProfile; password or private generated UDP credential from SSH account bundle; not X509 authentication |
-| Xray VLESS/VMess | WS and HTTPUpgrade80 NTLS/443 TLS; VLESS XHTTP80/443; gRPC443 TLS | URI/profile engine supports matching transports; gRPC authority/serviceName and TLS SNI come from export |
+| Xray VLESS/VMess | WS, HTTPUpgrade, VLESS XHTTP and gRPC on TCP443 TLS | URI/profile engine supports matching transports; gRPC authority/serviceName and TLS SNI come from export |
 | Xray Trojan | WS443TLS / gRPC443TLS | Trojan URI/profile; no NTLS Trojan export |
 | VLESS REALITY/Vision | TCP443 | Direct reachable VPS address; exported public key/short ID/serverName; not ordinary Cloudflare proxy |
 | Shadowsocks2022 | TCP8388 | 2022-blake3-aes-128-gcm URI; no Shadowsocks TLS listener added |

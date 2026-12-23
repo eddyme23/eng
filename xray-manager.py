@@ -121,10 +121,6 @@ def accounts_at(state):
     return {p: stored.get(p, []) for p in PROTOCOLS}
 
 
-def tls_modes(protocol, network):
-    return [True] if protocol == 'trojan' or network == 'grpc' else [False, True]
-
-
 def validate_config(binary, config, directory):
     with tempfile.TemporaryDirectory(dir=directory) as tmp:
         candidate = Path(tmp) / 'config.json'
@@ -211,9 +207,8 @@ def metadata(state):
     data = load(state / 'backends.json')
     rows = [r for r in data['publicRoutes'] if r.get('owner') != 'eng-xray']
     for protocol, network, path, port in TRANSPORTS:
-        for tls in tls_modes(protocol, network):
-            rows.append(dict(owner='eng-xray', transport=('tls-grpc' if network == 'grpc' else 'tls-http') if tls else 'plain-http',
-                             path=path, backend=f'xray-{protocol}-{network}:{port}', publicPort=443 if tls else 80))
+        rows.append(dict(owner='eng-xray', transport='tls-grpc' if network == 'grpc' else 'tls-http',
+                         path=path, backend=f'xray-{protocol}-{network}:{port}', publicPort=443))
     data['publicRoutes'] = rows
     data['xrayReality'] = {'publicPort': 443, 'backend': '127.0.0.1:13107',
                            'serverName': load(state / 'xray-settings.json')['reality']['serverName']}
@@ -241,31 +236,28 @@ def links(settings, protocol, user):
     for proto, network, path, _ in TRANSPORTS:
         if proto != protocol:
             continue
-        for tls in tls_modes(protocol, network):
-            host = settings.get('tlsDomain', settings['domain']) if tls else settings['domain']
-            port = 443 if tls else 80
-            label = f'ENG-{user["name"]}-{protocol}-{network}-' + ('TLS' if tls else 'NTLS')
-            if protocol == 'vmess':
-                data = dict(v='2', ps=label, add=host, port=str(port), id=user['uuid'], aid='0', scy='auto',
-                            net=network, type='gun' if network == 'grpc' else 'none', host=host,
-                            path=path.lstrip('/') if network == 'grpc' else path, tls='tls' if tls else '', sni=host if tls else '')
-                if tls:
-                    data.update(alpn='h2' if network == 'grpc' else 'http/1.1', fp='chrome')
-                yield 'vmess://' + base64.b64encode(json.dumps(data, separators=(',', ':')).encode()).decode()
-            else:
-                query = dict(type=network, security='tls' if tls else 'none', host=host, path=path)
-                if network == 'grpc':
-                    query.pop('host')
-                    query.pop('path')
-                    query.update(serviceName=path.lstrip('/'), mode='gun', authority=host)
-                if protocol == 'vless':
-                    query['encryption'] = 'none'
-                if tls:
-                    query.update(sni=host, fp='chrome', alpn='h2' if network == 'grpc' else 'h2,http/1.1' if network == 'xhttp' else 'http/1.1')
-                if network == 'xhttp':
-                    query['mode'] = 'auto'
-                credential = user['password'] if protocol == 'trojan' else user['uuid']
-                yield f'{protocol}://{quote(credential, safe="")}@{host}:{port}?{urlencode(query)}#{quote(label)}'
+        host = settings.get('tlsDomain', settings['domain'])
+        port = 443
+        label = f'ENG-{user["name"]}-{protocol}-{network}-TLS'
+        if protocol == 'vmess':
+            data = dict(v='2', ps=label, add=host, port=str(port), id=user['uuid'], aid='0', scy='auto',
+                        net=network, type='gun' if network == 'grpc' else 'none', host=host,
+                        path=path.lstrip('/') if network == 'grpc' else path, tls='tls', sni=host)
+            data.update(alpn='h2' if network == 'grpc' else 'http/1.1', fp='chrome')
+            yield 'vmess://' + base64.b64encode(json.dumps(data, separators=(',', ':')).encode()).decode()
+        else:
+            query = dict(type=network, security='tls', host=host, path=path)
+            if network == 'grpc':
+                query.pop('host')
+                query.pop('path')
+                query.update(serviceName=path.lstrip('/'), mode='gun', authority=host)
+            if protocol == 'vless':
+                query['encryption'] = 'none'
+            query.update(sni=host, fp='chrome', alpn='h2' if network == 'grpc' else 'h2,http/1.1' if network == 'xhttp' else 'http/1.1')
+            if network == 'xhttp':
+                query['mode'] = 'auto'
+            credential = user['password'] if protocol == 'trojan' else user['uuid']
+            yield f'{protocol}://{quote(credential, safe="")}@{host}:{port}?{urlencode(query)}#{quote(label)}'
     if protocol == 'vless':
         r = settings['reality']
         query = dict(type='tcp', security='reality', encryption='none', flow='xtls-rprx-vision',

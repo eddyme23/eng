@@ -12,9 +12,17 @@ import (
 	"time"
 )
 
-func proxy(client net.Conn, reader io.Reader, target string, connectTimeout time.Duration, timing bool) {
+func proxy(client net.Conn, reader io.Reader, target string, connectTimeout time.Duration, timing, decryptedHTTP bool) {
 	started := time.Now()
-	backend, err := net.DialTimeout("tcp", target, connectTimeout)
+	dialer := net.Dialer{Timeout: connectTimeout}
+	if decryptedHTTP {
+		host, _, _ := net.SplitHostPort(target)
+		if host == "127.0.0.1" {
+			// Distinguish HTTP/1.1 decrypted here from HAProxy's plain ingress.
+			dialer.LocalAddr = &net.TCPAddr{IP: net.IPv4(127, 0, 0, 2)}
+		}
+	}
+	backend, err := dialer.Dial("tcp", target)
 	if err != nil {
 		log.Printf("connect %s: %v", target, err)
 		_ = client.Close()
@@ -101,7 +109,7 @@ func main() {
 			if *timing {
 				log.Printf("TLS route target=%s handshake=%s classify=%s", target, handshakeElapsed, time.Since(started)-handshakeElapsed)
 			}
-			proxy(c, reader, target, *connectTimeout, *timing)
+			proxy(c, reader, target, *connectTimeout, *timing, target == *http1Target)
 		}(conn)
 	}
 }

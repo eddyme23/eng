@@ -28,10 +28,11 @@ actual=$(sha256sum "$tmp/xray.zip"); actual=${actual%% *}
 unzip -q "$tmp/xray.zip" xray -d "$tmp"
 chmod 755 "$tmp/xray"
 CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o "$tmp/payloadgate" "$script_dir/payloadgate/main.go"
+CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o "$tmp/tlsmux" "$script_dir/tlsmux/main.go"
 # Snapshot every deployed file touched, including absent files, for rollback.
 backup="/var/backups/frimps-v6/xray-$(date -u +%Y%m%dT%H%M%SZ)-$$"
 install -d -m 700 "$backup"
-files=("$state_dir/xray-settings.json" "$state_dir/xray-users.json" "$state_dir/xray.json" "$state_dir/xray-routes.json" "$state_dir/backends.json" "$state_dir/haproxy-443.cfg" "$state_dir/nginx-main-tls.conf" /etc/haproxy/haproxy.cfg /etc/nginx/conf.d/frimps-v6-main.conf /usr/local/libexec/frimps-xray /usr/local/libexec/frimps-v6-payloadgate /etc/systemd/system/frimps-xray.service /etc/systemd/system/frimps-xray-cleanup.service /etc/systemd/system/frimps-xray-cleanup.timer /usr/local/lib/frimps-v6/xray-manager.py /usr/local/lib/frimps-v6/xray-accounts.sh /usr/local/lib/frimps-v6/xray-menu.sh)
+files=("$state_dir/xray-settings.json" "$state_dir/xray-users.json" "$state_dir/xray.json" "$state_dir/xray-routes.json" "$state_dir/backends.json" "$state_dir/haproxy-443.cfg" "$state_dir/nginx-main-tls.conf" /etc/haproxy/haproxy.cfg /etc/nginx/conf.d/frimps-v6-main.conf /usr/local/libexec/frimps-xray /usr/local/libexec/frimps-v6-payloadgate /usr/local/libexec/frimps-v6-tlsmux /etc/systemd/system/frimps-xray.service /etc/systemd/system/frimps-xray-cleanup.service /etc/systemd/system/frimps-xray-cleanup.timer /usr/local/lib/frimps-v6/xray-manager.py /usr/local/lib/frimps-v6/xray-accounts.sh /usr/local/lib/frimps-v6/xray-menu.sh)
 touch "$backup/active" "$backup/enabled"
 for unit in frimps-xray.service frimps-xray-cleanup.timer; do
   systemctl cat "$unit" >/dev/null 2>&1 || continue
@@ -61,7 +62,7 @@ rollback() {
     else rm -f -- "$file"; fi
   done
   systemctl daemon-reload
-  systemctl restart frimps-v6-payloadgate || true
+  systemctl restart frimps-v6-payloadgate frimps-v6-tlsmux || true
   systemctl reload nginx haproxy || true
   while read -r unit; do systemctl start "$unit" || true; done < "$backup/active"
   exit 1
@@ -78,6 +79,8 @@ install -m 755 "$tmp/xray" /usr/local/libexec/frimps-xray.new-$$
 mv -f /usr/local/libexec/frimps-xray.new-$$ /usr/local/libexec/frimps-xray
 install -m 755 "$tmp/payloadgate" /usr/local/libexec/frimps-v6-payloadgate.new-$$
 mv -f /usr/local/libexec/frimps-v6-payloadgate.new-$$ /usr/local/libexec/frimps-v6-payloadgate
+install -m 755 "$tmp/tlsmux" /usr/local/libexec/frimps-v6-tlsmux.new-$$
+mv -f /usr/local/libexec/frimps-v6-tlsmux.new-$$ /usr/local/libexec/frimps-v6-tlsmux
 install -m 600 "$state_dir/haproxy-443.cfg" /etc/haproxy/haproxy.cfg
 install -m 600 "$state_dir/nginx-main-tls.conf" /etc/nginx/conf.d/frimps-v6-main.conf
 nginx -t
@@ -126,7 +129,7 @@ systemctl enable frimps-xray.service frimps-xray-cleanup.timer
 systemctl restart frimps-xray.service
 systemctl start frimps-xray-cleanup.timer
 systemctl is-active --quiet frimps-xray.service
-systemctl restart frimps-v6-payloadgate.service
+systemctl restart frimps-v6-payloadgate.service frimps-v6-tlsmux.service
 systemctl reload nginx haproxy
 trap - ERR INT TERM
 echo "Xray installed. Configuration backup: $backup"

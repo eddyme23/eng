@@ -70,7 +70,7 @@ class XrayManagerTest(unittest.TestCase):
         self.assertEqual(len({i['port'] for i in config['inbounds']}), 11)
 
     def test_links_match_paths_tls_and_credentials(self):
-        for protocol, count in [('vless', 8), ('vmess', 5), ('trojan', 2)]:
+        for protocol, count in [('vless', 5), ('vmess', 3), ('trojan', 2)]:
             links = list(x.links(SETTINGS, protocol, USERS[protocol][0]))
             self.assertEqual(len(links), count)
             for link in links:
@@ -78,7 +78,7 @@ class XrayManagerTest(unittest.TestCase):
                     data = json.loads(base64.b64decode(link[8:]))
                     self.assertEqual(data['aid'], '0')
                     self.assertEqual(data['net'], 'grpc' if data['path'].endswith('-grpc') else 'ws' if data['path'].endswith('-ws') else 'httpupgrade')
-                    self.assertEqual(data['tls'], 'tls' if data['port'] == '443' else '')
+                    self.assertEqual((data['tls'], data['port']), ('tls', '443'))
                 else:
                     uri = urlparse(link)
                     q = parse_qs(uri.query)
@@ -89,14 +89,15 @@ class XrayManagerTest(unittest.TestCase):
                         self.assertEqual(q['sni'], ['www.microsoft.com'])
                         self.assertEqual(uri.hostname, 'reality.example.test')
                     else:
-                        self.assertEqual(q['security'], ['tls'] if uri.port == 443 else ['none'])
+                        self.assertEqual((q['security'], uri.port), (['tls'], 443))
 
-    def test_ntls_alias_does_not_change_certificate_hostname(self):
+    def test_http_exports_use_certificate_hostname(self):
         settings = dict(SETTINGS, tlsDomain='tls.example.test')
         links = list(x.links(settings, 'vless', USERS['vless'][0]))
-        self.assertEqual(urlparse(links[0]).hostname, 'direct.example.test')
-        self.assertEqual(urlparse(links[1]).hostname, 'tls.example.test')
-        self.assertEqual(parse_qs(urlparse(links[1]).query)['sni'], ['tls.example.test'])
+        for link in links[:-1]:
+            uri = urlparse(link)
+            self.assertEqual(uri.hostname, 'tls.example.test')
+            self.assertEqual(parse_qs(uri.query)['sni'], ['tls.example.test'])
 
     def test_display_separates_links_without_changing_uri_lines(self):
         for protocol in x.PROTOCOLS:
@@ -237,7 +238,9 @@ class XrayManagerTest(unittest.TestCase):
             x.metadata(state)
             self.assertEqual(x.load(state / 'backends.json'), first)
             self.assertEqual(first['publicRoutes'][0], existing)
-            self.assertEqual(len(first['publicRoutes']), 15)
+            xray_routes = first['publicRoutes'][1:]
+            self.assertEqual(len(xray_routes), len(x.TRANSPORTS))
+            self.assertTrue(all(route['publicPort'] == 443 for route in xray_routes))
             self.assertNotIn('privateKey', (state / 'backends.json').read_text())
 
     def test_upgrade_and_rerender_keep_existing_ssh_and_openvpn_routes(self):

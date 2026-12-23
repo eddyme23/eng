@@ -36,6 +36,8 @@ class InstallerTest(unittest.TestCase):
             original_nginx = 'EXISTING NGINX CONFIG\n'
             (base / 'etc/haproxy/haproxy.cfg').write_text(original_haproxy)
             (base / 'etc/nginx/conf.d/frimps-v6-main.conf').write_text(original_nginx)
+            tlsmux = base / 'usr/local/libexec/frimps-v6-tlsmux'
+            tlsmux.write_text('EXISTING TLS MULTIPLEXER')
             (state / 'routes.json').write_text('{"primaryDomain":"example.test"}')
             (base / 'archive.zip').write_bytes(b'fixture-verified-release')
             digest = hashlib.sha256(b'fixture-verified-release').hexdigest()
@@ -128,6 +130,7 @@ source "$fixture/commands/xray-install.sh"
                 self.assertIn('restoring touched files', result.stderr)
                 self.assertEqual((base / 'etc/haproxy/haproxy.cfg').read_text(), original_haproxy)
                 self.assertEqual((base / 'etc/nginx/conf.d/frimps-v6-main.conf').read_text(), original_nginx)
+                self.assertEqual(tlsmux.read_text(), 'EXISTING TLS MULTIPLEXER')
                 if old:
                     self.assertEqual((base / 'etc/systemd/system/frimps-xray.service').read_text(), 'OLD UNIT')
                     self.assertTrue((base / 'flags/frimps-xray.service.active').exists())
@@ -137,6 +140,8 @@ source "$fixture/commands/xray-install.sh"
             else:
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertIn(original_haproxy, (base / 'etc/haproxy/haproxy.cfg').read_text())
+                self.assertNotEqual(tlsmux.read_text(), 'EXISTING TLS MULTIPLEXER')
+                self.assertTrue((base / 'flags/frimps-v6-tlsmux.service.active').exists())
                 for unit in ['frimps-xray.service', 'frimps-xray-cleanup.timer']:
                     self.assertTrue((base / ('flags/' + unit + '.active')).exists())
                     self.assertTrue((base / ('flags/' + unit + '.enabled')).exists())

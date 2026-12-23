@@ -22,8 +22,8 @@ bash ./install-frimps.sh
 | OpenSSH / Dropbear | TCP22 / TCP143 |
 | SSH WebSocket | 80, 8080, 8880, 2082, 2086 |
 | SSH SSL and SSH WebSocket TLS | 443 |
-| Xray VLESS / VMess WS and HTTPUpgrade | 80 NTLS / 443 TLS |
-| Xray VLESS XHTTP | 80 NTLS / 443 TLS |
+| Xray VLESS / VMess WS and HTTPUpgrade | 443 TLS |
+| Xray VLESS XHTTP | 443 TLS |
 | Xray Trojan WebSocket | 443 TLS |
 | Xray VLESS REALITY + Vision | 443 TCP |
 | Xray VLESS / VMess / Trojan gRPC | 443 TLS, HTTP/2 |

@@ -132,6 +132,11 @@ class XrayStreams(unittest.TestCase):
             gateway = start([os.environ['PAYLOADGATE_TEST_BINARY'], '-listen', f'127.0.0.1:{gateway_port}',
                              '-xray-routes', str(directory / 'routes.json')], 'gateway.log')
             ready(gateway_port, gateway)
+            for path in routes:
+                with socket.create_connection(('127.0.0.1', gateway_port), timeout=3) as probe:
+                    probe.sendall(f'GET {path} HTTP/1.1\r\nHost: localhost\r\nX-Forwarded-Proto: https\r\n\r\n'.encode())
+                    self.assertEqual(read_exact(probe, len(b'HTTP/1.1 403 Forbidden')),
+                                     b'HTTP/1.1 403 Forbidden')
             # Exercise the actual generated nginx locations on the HTTP/2 path.
             for name in ['logs', 'temp']:
                 (directory / name).mkdir()
@@ -162,7 +167,7 @@ class XrayStreams(unittest.TestCase):
             stack.callback(httpd.shutdown)
             extra_cases = (('vless', 'tcp', '', 0), ('shadowsocks', 'ss2022', '', 0), ('shadowsocks', 'ss2022-other', '', 0))
             for protocol, network, path, _ in (*x.TRANSPORTS, *extra_cases):
-                for tls in ([False] if protocol == 'shadowsocks' else [True] if network == 'tcp' else x.tls_modes(protocol, network)):
+                for tls in [protocol != 'shadowsocks']:
                     with self.subTest(protocol=protocol, network=network, tls=tls):
                         socks = port()
                         user = {'password': users[protocol][0]['password']} if protocol == 'trojan' else {'id': users[protocol][0].get('uuid', '')}
@@ -222,7 +227,7 @@ class XrayStreams(unittest.TestCase):
                                         data += chunk
                                     self.assertTrue(data.startswith(b'HTTP/1.0 200'), data[:100])
                                     self.assertEqual(data.split(b'\r\n\r\n', 1)[1], BODY)
-                            if public_ip and (protocol, network, tls) == ('vless', 'ws', False):
+                            if public_ip and (protocol, network, tls) == ('vless', 'ws', True):
                                 for destination in (b'\x01\x7f\x00\x00\x01',
                                                     b'\x03\x09localhost'):
                                     with socket.create_connection(('127.0.0.1', socks), timeout=3) as s:
