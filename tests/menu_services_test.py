@@ -35,7 +35,7 @@ class MenuServicesTest(unittest.TestCase):
             self.assertNotIn('Not installed', result.stdout)
             self.assertEqual(result.stdout.count('53 UDP (shared)'), 2)
             self.assertIn('ICMP Echo (no port)', result.stdout)
-            self.assertIn('DoT TCP853 is at the resolver', result.stdout)
+            self.assertNotIn('DoT TCP853 is at the resolver', result.stdout)
             (state / 'masterdns.json').write_text('{"phase":"preparing"}')
             (state / 'icmp.json').write_text('{broken')
             result = self.run_shell(code)

@@ -18,7 +18,7 @@ else
   RED= GREEN= YELLOW= BLUE= CYAN= WHITE= BOLD= NC=
 fi
 
-line() { printf '%b══════════════════════════════════════════════════════════════%b\n' "$CYAN" "$NC"; }
+line() { printf '%b══════════════════════════════════════════════════════════════════════════════%b\n' "$CYAN" "$NC"; }
 menu_title() { line; printf '                 %b%s%b\n' "$BOLD" "$1" "$NC"; line; }
 item() { printf '  [%b%02d%b] %s\n' "$YELLOW" "$1" "$NC" "$2"; }
 # Normalize displayed two-digit choices without Bash octal interpretation.
@@ -29,7 +29,7 @@ read_menu_option() {
   printf -v "$1" '%s' "$value"
 }
 back_item() { printf '  [%b00%b] Back\n' "$YELLOW" "$NC"; }
-port_row() { printf '  %b• %-12s%b %b%-22s%b %b• %-14s%b %b%s%b\n' "$WHITE" "$1" "$NC" "$GREEN" "$2" "$NC" "$WHITE" "$3" "$NC" "$GREEN" "$4" "$NC"; }
+port_row() { printf '  %b• %-12s%b %b%-22s%b %b• %-12s%b %b%s%b\n' "$WHITE" "$1" "$NC" "$GREEN" "$2" "$NC" "$WHITE" "$3" "$NC" "$GREEN" "$4" "$NC"; }
 pause() { echo; read -r -p 'Press Enter to continue... ' _; }
 ask_account() { read -r -p 'Username: ' account; read -r -p 'Validity (days): ' validity; }
 primary_domain() { jq -r '.primaryDomain' "$state_dir/routes.json"; }
@@ -99,12 +99,14 @@ show_dns_transport_ports() {
   fi
   port_row 'VayDNS:' '53 UDP backend' 'Slipstream:' "$slipstream_display"
   port_row 'MasterDNS:' "$masterdns_display" 'ICMP + SSH:' "$icmp_display"
-  printf '  VayDNS UDP/DoT: resolver transports; DoT TCP853 is at the resolver.\n'
 }
 
 show_ports() {
   local server_ip os_name arch cores now ram cpu buffer idle idle2 total total2 work
-  server_ip="$(detected_vps_ipv4 2>/dev/null)"
+  server_ip="$(PATH="$PATH:/usr/sbin:/sbin" detected_vps_ipv4 2>/dev/null)" || server_ip=''
+  if [[ -z $server_ip ]]; then
+    server_ip="$(hostname -I 2>/dev/null | awk '{for (i=1;i<=NF;i++) if ($i ~ /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/ && $i !~ /^127\./) {print $i; exit}}')"
+  fi
   server_ip="${server_ip:-Not detected}"
   os_name="$(. /etc/os-release 2>/dev/null; printf '%s %s' "${ID:-Linux}" "${VERSION_ID:-}")"
   os_name="${os_name^^}"; arch="$(uname -m)"; cores="$(nproc 2>/dev/null || echo '?')"; now="$(date -u '+%H:%M GMT')"
@@ -120,7 +122,7 @@ show_ports() {
   line
   printf '  %b%-7s%b %-18s  %b%-6s%b %-12s  %b%-7s%b %s\n' "$WHITE" "OS:" "$NC" "$os_name" "$WHITE" "Arch:" "$NC" "$arch" "$WHITE" "Cores:" "$NC" "$cores"
   printf '  %b%-7s%b %-18s  %b%-6s%b %-12s  %b%-7s%b %bONLINE%b\n' "$WHITE" "IP:" "$NC" "$server_ip" "$WHITE" "Time:" "$NC" "$now" "$WHITE" "Status:" "$NC" "$GREEN" "$NC"
-  printf '%b--------------------------- PROTOCOL PORTS --------------------------%b\n' "$RED" "$NC"
+  printf '%b------------------------------- PROTOCOL PORTS -------------------------------%b\n' "$RED" "$NC"
   port_row 'SSH:' '22 , 143' 'DNSTT:' '53 UDP'
   port_row 'SSL:' '443' 'SSH WS TLS:' '443'
   port_row 'SSH Payload:' '80, 8080, 8880' 'Hysteria 2:' '443 UDP'
@@ -153,17 +155,23 @@ show_ports() {
   fi
   local bhttp_label='BHTTP:'
   [[ ! -s "$state_dir/bhttp2-state.json" ]] || bhttp_label='BHTTP v1/v2:'
-  local hcr_ntls='Not installed' hcr_tls='Not installed'
+  local hcr_display hcr_ntls='Not installed' hcr_tls='Not installed'
   if [[ -r "$state_dir/hcr.env" ]]; then
     hcr_ntls="$(source "$state_dir/hcr.env"; printf '%s NTLS' "${HCR_PORT:-8881}")"
   fi
   if [[ -r "$state_dir/hcr-tls.env" ]]; then
     hcr_tls="$(source "$state_dir/hcr-tls.env"; printf '%s TLS' "${HCR_TLS_PORT:-8444}")"
   fi
-  port_row "$bhttp_label" "$(if [[ -r "$state_dir/bhttp.env" ]]; then source "$state_dir/bhttp.env"; ports="${BHTTP_PORTS:-$BHTTP_PORT}"; printf '%s TCP' "${ports// /, }"; else printf 'not installed'; fi)" 'HCR:' "$hcr_ntls / $hcr_tls"
-  [[ ! -s "$state_dir/bhttp.env" ]] || printf '  JTHCP uses the BHTTP v1 ports shown above.\n'
+  if [[ $hcr_ntls == 'Not installed' ]]; then
+    hcr_display="$hcr_tls"
+  elif [[ $hcr_tls == 'Not installed' ]]; then
+    hcr_display="$hcr_ntls"
+  else
+    hcr_display="$hcr_ntls / $hcr_tls"
+  fi
+  port_row "$bhttp_label" "$(if [[ -r "$state_dir/bhttp.env" ]]; then source "$state_dir/bhttp.env"; ports="${BHTTP_PORTS:-$BHTTP_PORT}"; printf '%s TCP' "${ports// /, }"; else printf 'not installed'; fi)" 'HCR:' "$hcr_display"
   show_dns_transport_ports
-  printf '%b-------------------------- SYSTEM RESOURCES -------------------------%b\n' "$RED" "$NC"
+  printf '%b------------------------------ SYSTEM RESOURCES ------------------------------%b\n' "$RED" "$NC"
   printf '  %bRAM Used:%b  %-15s  %bCPU Used:%b  %-13s  %bBuffer:%b  %s\n' "$WHITE" "$NC" "$ram" "$WHITE" "$NC" "$cpu" "$WHITE" "$NC" "$buffer"
   line
 }
