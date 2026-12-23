@@ -445,6 +445,8 @@ optional_protocols_menu() {
   local action rows number label status slip_status master_status icmp_status
   while true; do
     slip_status=Unknown; master_status=Unknown; icmp_status=Unknown
+    [[ -e "$state_dir/masterdns.json" ]] || master_status="Not installed"
+    [[ -e "$state_dir/icmp.json" ]] || icmp_status="Not installed"
     if rows="$(python3 "$script_dir/service-control.py" menu-status)"; then
       while IFS=$'\t' read -r number label status; do
         case "$label" in

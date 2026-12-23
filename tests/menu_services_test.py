@@ -15,6 +15,18 @@ JQ = shutil.which("jq") or (str(ROOT.parent / "test-bin/jq.exe") if (ROOT.parent
 
 @unittest.skipUnless(BASH, "bash required")
 class MenuServicesTest(unittest.TestCase):
+    def test_optional_protocol_status_falls_back_when_helper_omits_rows(self):
+        with tempfile.TemporaryDirectory() as folder:
+            code = ('set -u\nRED= GREEN= YELLOW= BLUE= CYAN= WHITE= BOLD= NC=\n'
+                    + self.menu_functions() + '\nstate_dir=' + shlex.quote(Path(folder).as_posix())
+                    + '; script_dir=/fixture; clear() { :; }; '
+                    + 'python3() { printf "2\tSlipstream\tActive\n"; }; optional_protocols_menu')
+            result = self.run_shell(code, '00\n')
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn('Set up Slipstream [Active]', result.stdout)
+            self.assertIn('MasterDNS setup / Gen details [Not installed]', result.stdout)
+            self.assertIn('Set up ICMP + SSH [Not installed]', result.stdout)
+
     @unittest.skipUnless(JQ, 'jq required')
     def test_dns_port_summary_tracks_installed_and_skipped_transports(self):
         with tempfile.TemporaryDirectory() as folder:
