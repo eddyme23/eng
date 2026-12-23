@@ -227,6 +227,9 @@ bash "$script_dir/install-remaining-services.sh"
 # account (which enables and starts the H1 service).
 systemctl enable --now frimps-v6-udp-routing.service
 bash "$script_dir/openvpn-install.sh"
+# Both password and unique certificate accounts use the same OpenVPN backends.
+# Enable before dependent UDPx/FastDNS services are installed.
+bash "$script_dir/openvpn-certificates.sh" enable
 bash "$script_dir/hysteria1-install.sh"
 bash "$script_dir/hysteria1-accounts.sh" speed 1000 1000
 # Match the GF installation model: Hysteria 1's initial account identifier and
@@ -281,7 +284,7 @@ bash "$script_dir/postflight-v6.sh"
 required_units='ssh cron frimps-health.timer certbot.timer frimps-account-cleanup.timer frimps-v6-ssh-backend frimps-v6-dropbear frimps-v6-sshws frimps-v6-payloadgate frimps-v6-tlsmux frimps-v6-udp-routing frimps-v6-wireguard-nat frimps-openvpn-nat frimps-openvpn-udp frimps-openvpn-tcp frimps-openvpn-gateway frimps-openvpn-stunnel frimps-openvpn-bshield hysteria1-server hysteria2-server wg-quick@wg0 frimps-slowdns zivpn frimps-badvpn frimps-udp-custom frimps-socksip-network frimps-socksip nginx haproxy'
 required_units+=' frimps-bhttp frimps-bhttp2 frimps-bhttp-mux'
 required_units+=" $(fresh_transport_units)"
-required_units+=' frimps-fastdns frimps-udpx'
+required_units+=' frimps-fastdns frimps-udpx frimps-openvpn-certificates.timer'
 if [[ ${V6_INSTALL_HCR:-1} == 1 ]]; then required_units+=' frimps-hcr'; fi
 if [[ ${V6_INSTALL_HCR_TLS:-1} == 1 ]]; then required_units+=' frimps-hcr-tls'; fi
 failed_units=()

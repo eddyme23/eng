@@ -65,6 +65,10 @@ if [[ -s ${V6_STATE_DIR:-/etc/frimps-v6}/udpx.json ]]; then
   config_check bash "$script_dir/udpx-1707.sh" audit
 fi
 
+if [[ -s ${V6_STATE_DIR:-/etc/frimps-v6}/openvpn-certificate-service.json ]]; then
+  config_check bash "$script_dir/openvpn-certificates.sh" audit
+fi
+
 domain="$(jq -r '.primaryDomain // empty' /etc/frimps-v6/routes.json 2>/dev/null || true)"
 if [[ -n "$domain" ]] && getent ahostsv6 "$domain" 2>/dev/null | grep -q .; then
   printf '[warn] %s publishes IPv6; keep UDP range protocol clients on its IPv4 A record until IPv6 UDP routing is configured.\n' "$domain" >&2

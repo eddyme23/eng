@@ -186,10 +186,43 @@ wireguard_menu() {
   done
 }
 
+pick_openvpn_certificate() {
+  local rows
+  rows="$(jq -c '[.certificates[] | {account:.id,label:(.label + " | " + .id + " | " + .status + " | " + .notAfter)}]' "$state_dir/openvpn-certificates.json")" || { echo 'Enable certificate support first.'; return 1; }
+  pick_account_rows "$rows" 'OpenVPN certificate'
+}
+
+openvpn_certificate_menu() {
+  while true; do
+    clear; menu_title 'OPENVPN CERTIFICATE ACCOUNTS'
+    item 1 'Enable certificate + password authentication (restarts OpenVPN)'
+    item 2 'Create unique device certificate'
+    item 3 'Renew / replace certificate'
+    item 4 'Revoke certificate and its active sessions'
+    item 5 'List certificate identities'
+    item 6 'Export private certificate bundle for Gen'
+    item 7 'Audit certificate support'
+    item 8 'Restore previous password configuration (restarts OpenVPN)'
+    back_item
+    read_menu_option x '  ► Option: ' || return
+    case "$x" in
+      1) echo 'This briefly restarts OpenVPN TCP/UDP, including UDPx and FastDNS tunnels.'; bash "$script_dir/openvpn-certificates.sh" enable; pause ;;
+      2) read -r -p 'Device/account label: ' account; read -r -p 'Validity (days): ' validity; bash "$script_dir/openvpn-certificates.sh" create "$account" "$validity"; pause ;;
+      3) if pick_openvpn_certificate; then read -r -p 'New validity (days): ' validity; bash "$script_dir/openvpn-certificates.sh" renew "$account" "$validity"; pause; fi ;;
+      4) if pick_openvpn_certificate; then bash "$script_dir/openvpn-certificates.sh" revoke "$account"; pause; fi ;;
+      5) bash "$script_dir/openvpn-certificates.sh" list; pause ;;
+      6) if pick_openvpn_certificate; then echo 'PRIVATE: this bundle includes the unique client private key. Copy only to your protected Gen.'; bash "$script_dir/openvpn-certificates.sh" export "$account"; pause; fi ;;
+      7) bash "$script_dir/openvpn-certificates.sh" audit; pause ;;
+      8) bash "$script_dir/openvpn-certificates.sh" rollback; pause ;;
+      0) return ;; *) echo 'Invalid option.'; sleep 1 ;;
+    esac
+  done
+}
+
 openvpn_menu() {
   while true; do
     clear; menu_title 'OPENVPN ACCOUNT MANAGEMENT'
-    item 1 'Create OpenVPN account'; item 2 'Renew OpenVPN account'; item 3 'Reset OpenVPN password'; item 4 'Delete OpenVPN account'; item 5 'List OpenVPN accounts'; item 6 'Show generator details'; item 7 'Show generic .ovpn profile'; item 8 'Remove expired OpenVPN accounts'; item 9 'Install / verify UDPx transport'; item 10 'Show UDPx Gen details'; back_item
+    item 1 'Create OpenVPN account'; item 2 'Renew OpenVPN account'; item 3 'Reset OpenVPN password'; item 4 'Delete OpenVPN account'; item 5 'List OpenVPN accounts'; item 6 'Show generator details'; item 7 'Show generic .ovpn profile'; item 8 'Remove expired OpenVPN accounts'; item 9 'Install / verify UDPx transport'; item 10 'Show UDPx Gen details'; item 11 'OpenVPN certificate accounts'; back_item
     read_menu_option x '  ► Option: ' || return
     case "$x" in
       1) ask_account; V6_DOMAIN="$(primary_domain)" bash "$script_dir/openvpn-accounts.sh" create "$account" "$validity"; pause ;;
@@ -202,6 +235,7 @@ openvpn_menu() {
       8) bash "$script_dir/openvpn-accounts.sh" cleanup; pause ;;
       9) bash "$script_dir/udpx-manage.sh" install && bash "$script_dir/udpx-1707.sh" activate; pause ;;
       10) bash "$script_dir/udpx-manage.sh" details; pause ;;
+      11) openvpn_certificate_menu ;;
       0) return ;; *) echo 'Invalid option.'; sleep 1 ;;
     esac
   done

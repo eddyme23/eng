@@ -7,6 +7,7 @@ cert_file="${V6_CERT_FILE:-/etc/certificates/main.crt}"
 key_file="${V6_KEY_FILE:-/etc/certificates/main.key}"
 die() { echo "v6 OpenVPN: $*" >&2; exit 1; }
 [[ $EUID -eq 0 ]] || die 'run as root'
+[[ ! -e "$state_dir/openvpn-certificate-service.json" ]] || die 'Mixed authentication is managed; use openvpn-certificates.py instead of overwriting its configuration'
 [[ "$domain" =~ ^[A-Za-z0-9.-]+$ ]] || die 'set V6_DOMAIN'
 for command in openvpn python3 node stunnel4; do command -v "$command" >/dev/null || die "missing dependency: $command"; done
 [[ -x /usr/share/easy-rsa/easyrsa || -n "$(command -v easyrsa 2>/dev/null || true)" ]] || die 'missing dependency: easy-rsa'

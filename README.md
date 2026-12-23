@@ -53,3 +53,9 @@ Menu: `menu`.
 Fresh OpenVPN TCP/UDP configurations allow simultaneous devices using the same
 valid account (`duplicate-cn`). Password and expiry authentication still apply.
 A Git pull alone does not change existing live OpenVPN configurations.
+
+Fresh installations enable both OpenVPN password and unique certificate accounts
+on the existing backends. Both support multiple concurrent devices. OpenVPN menu
+11 manages certificate creation, renewal, revocation and private Gen export.
+See [OpenVPN certificate accounts](OPENVPN-CERTIFICATES.md). Existing live VPSs
+require explicit enablement; a Git pull alone does not change authentication.
