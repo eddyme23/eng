@@ -195,25 +195,21 @@ pick_openvpn_certificate() {
 openvpn_certificate_menu() {
   while true; do
     clear; menu_title 'OPENVPN CERTIFICATE ACCOUNTS'
-    item 1 'Enable certificate + password authentication (restarts OpenVPN)'
     item 2 'Create unique device certificate'
     item 3 'Renew / replace certificate'
     item 4 'Revoke certificate and its active sessions'
     item 5 'List certificate identities'
     item 6 'Export private certificate bundle for Gen'
     item 7 'Audit certificate support'
-    item 8 'Restore previous password configuration (restarts OpenVPN)'
     back_item
     read_menu_option x '  ► Option: ' || return
     case "$x" in
-      1) echo 'This briefly restarts OpenVPN TCP/UDP, including UDPx and FastDNS tunnels.'; bash "$script_dir/openvpn-certificates.sh" enable; pause ;;
       2) read -r -p 'Device/account label: ' account; read -r -p 'Validity (days): ' validity; bash "$script_dir/openvpn-certificates.sh" create "$account" "$validity"; pause ;;
       3) if pick_openvpn_certificate; then read -r -p 'New validity (days): ' validity; bash "$script_dir/openvpn-certificates.sh" renew "$account" "$validity"; pause; fi ;;
       4) if pick_openvpn_certificate; then bash "$script_dir/openvpn-certificates.sh" revoke "$account"; pause; fi ;;
       5) bash "$script_dir/openvpn-certificates.sh" list; pause ;;
       6) if pick_openvpn_certificate; then echo 'PRIVATE: this bundle includes the unique client private key. Copy only to your protected Gen.'; bash "$script_dir/openvpn-certificates.sh" export "$account"; pause; fi ;;
       7) bash "$script_dir/openvpn-certificates.sh" audit; pause ;;
-      8) bash "$script_dir/openvpn-certificates.sh" rollback; pause ;;
       0) return ;; *) echo 'Invalid option.'; sleep 1 ;;
     esac
   done
