@@ -57,14 +57,14 @@ class MenuServicesTest(unittest.TestCase):
             code=('set -u\nRED= GREEN= YELLOW= BLUE= CYAN= WHITE= BOLD= NC=\n'+self.menu_functions()
                   +'\nscript_dir=/fixture; clear() { :; }; pause() { :; }; pick_openvpn_certificate() { account=engcert-test; }; bash() { printf "CALL %s\\n" "$*"; }; openvpn_certificate_menu')
             if expected:
-                run=self.run_shell(code,'01\nphone\n7\n02\n14\n03\n04\n05\n06\n00\n')
+                run=self.run_shell(code,'01\nphone\n7\n02\n14\n03\n04\n05\n00\n')
                 self.assertEqual(run.returncode,0,run.stderr)
                 calls=[line.split('openvpn-certificates.sh ')[1].split()[0] for line in run.stdout.splitlines() if 'CALL /fixture/openvpn-certificates.sh ' in line]
-                self.assertEqual(calls,['create','renew','revoke','list','export','audit'])
-                for number in range(1,8):
+                self.assertEqual(calls,['create','renew','revoke','list','export'])
+                for number in range(1,7):
                     self.assertIn(f'[{number:02d}]',run.stdout)
-                self.assertNotIn('[08]',run.stdout)
-            result=self.run_shell(code,'07\n'+confirm+'\n00\n')
+                self.assertNotIn('[07]',run.stdout)
+            result=self.run_shell(code,'06\n'+confirm+'\n00\n')
             self.assertEqual(result.returncode,0,result.stderr)
             self.assertEqual('CALL /fixture/openvpn-certificates.sh delete engcert-test' in result.stdout,expected)
 

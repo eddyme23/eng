@@ -200,8 +200,7 @@ openvpn_certificate_menu() {
     item 3 'Revoke certificate and its active sessions'
     item 4 'List certificate identities'
     item 5 'Export private certificate bundle for Gen'
-    item 6 'Audit certificate support'
-    item 7 'Delete certificate account (revoke + disconnect first)'
+    item 6 'Delete certificate account (revoke + disconnect first)'
     back_item
     read_menu_option x '  ► Option: ' || return
     case "$x" in
@@ -210,8 +209,7 @@ openvpn_certificate_menu() {
       3) if pick_openvpn_certificate; then bash "$script_dir/openvpn-certificates.sh" revoke "$account"; pause; fi ;;
       4) bash "$script_dir/openvpn-certificates.sh" list; pause ;;
       5) if pick_openvpn_certificate; then echo 'PRIVATE: this bundle includes the unique client private key. Copy only to your protected Gen.'; bash "$script_dir/openvpn-certificates.sh" export "$account"; pause; fi ;;
-      6) bash "$script_dir/openvpn-certificates.sh" audit; pause ;;
-      7) if pick_openvpn_certificate; then read -r -p 'Revoke, disconnect and delete this certificate account? [y/N] ' confirm; [[ "$confirm" =~ ^[Yy]$ ]] && bash "$script_dir/openvpn-certificates.sh" delete "$account"; pause; fi ;;
+      6) if pick_openvpn_certificate; then read -r -p 'Revoke, disconnect and delete this certificate account? [y/N] ' confirm; [[ "$confirm" =~ ^[Yy]$ ]] && bash "$script_dir/openvpn-certificates.sh" delete "$account"; pause; fi ;;
       0) return ;; *) echo 'Invalid option.'; sleep 1 ;;
     esac
   done
