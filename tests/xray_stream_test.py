@@ -1,6 +1,7 @@
 """Real-core loopback tests; no VPS or carrier is contacted.
 
 XRAY_TEST_BINARY, PAYLOADGATE_TEST_BINARY and TLSMUX_TEST_BINARY opt in.
+Set XRAY_TEST_CLIENT_BINARY to check an older client against the server under test.
 Set XRAY_TEST_PUBLIC_IP to an address assigned inside an isolated fixture
 namespace to exercise production egress rules instead of the loopback allowance.
 """
@@ -75,6 +76,7 @@ class XrayStreams(unittest.TestCase):
         from cryptography.hazmat.primitives.asymmetric import rsa
         from cryptography.x509.oid import NameOID
         binary = os.environ['XRAY_TEST_BINARY']
+        client_binary = os.environ.get('XRAY_TEST_CLIENT_BINARY', binary)
         with tempfile.TemporaryDirectory() as folder, contextlib.ExitStack() as stack:
             directory = Path(folder)
             processes = []
@@ -203,7 +205,7 @@ class XrayStreams(unittest.TestCase):
                                       outbounds=[dict(protocol=protocol, settings=settings_out, streamSettings=stream)])
                         filename = directory / f'{protocol}-{network}-{tls}.json'
                         x.atomic(filename, client)
-                        process = start([binary, 'run', '-config', str(filename)], filename.stem + '.log')
+                        process = start([client_binary, 'run', '-config', str(filename)], filename.stem + '.log')
                         ready(socks, process)
                         try:
                             for cycle in range(2):

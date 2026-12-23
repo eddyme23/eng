@@ -16,7 +16,7 @@ exec 8>"$state_dir/xray-install.lock"
 flock -x 8
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
-version=v26.10.31
+version=v26.12.22
 case "$(uname -m)" in x86_64) asset=Xray-linux-64.zip;; aarch64|arm64) asset=Xray-linux-arm64-v8a.zip;; *) echo 'Unsupported architecture.' >&2; exit 1;; esac
 # Pin the release and verify the archive against GitHub's SHA256 asset digest.
 curl -fsSL --retry 3 "https://api.github.com/repos/XTLS/Xray-core/releases/tags/$version" -o "$tmp/release.json"

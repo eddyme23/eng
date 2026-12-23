@@ -1,6 +1,6 @@
 # Xray in ENG
 
-ENG runs its own pinned Xray-core v26.10.31 binary and `frimps-xray.service`.
+ENG runs its own pinned Xray-core v26.12.22 binary and `frimps-xray.service`.
 It does not replace a separately installed `xray` service. HTTP and REALITY
 listeners bind to loopback; the existing ENG gateway owns ports 80/443.
 Native Shadowsocks uses its own public TCP listener after an account is created.
@@ -223,7 +223,10 @@ labels across inbounds. Keep the output private. Local processes can query this
 listener; do not publish or forward it. An existing server needs to regenerate
 its Xray config and restart Xray to apply the policy.
 
-The real Xray v26.10.31 and nginx 1.26.3 loopback fixture exercises authentication,
+The Linux amd64 Docker fixture passed with Xray v26.12.22 on the server and
+v26.10.31 on the client. Set `XRAY_TEST_CLIENT_BINARY` to the v26.10.31 binary
+when running this fixture. The fixture uses the legacy client outbound JSON,
+which v26.12.22 client cores reject. It exercises authentication,
 transfer and reconnect through the TLS profiles, a second independent
 Shadowsocks identity, gRPC/TLS and XHTTP/TLS over HTTP/2,
 REALITY/Vision and native Shadowsocks 2022. TLS tests use
