@@ -91,11 +91,29 @@ def configuration(settings, accounts):
         inbounds.append({'tag': 'shadowsocks-2022', 'listen': '0.0.0.0', 'port': ss['port'], 'protocol': 'shadowsocks',
                          'settings': {'method': SS_METHOD, 'password': ss['serverKey'], 'network': 'tcp',
                                       'users': [dict(email=u['name'], password=u['password']) for u in ss_users]}})
-    return {'log': {'loglevel': 'warning'}, 'inbounds': inbounds,
-            'outbounds': [{'protocol': 'freedom', 'tag': 'direct'}, {'protocol': 'blackhole', 'tag': 'blocked'}],
-            'routing': {'rules': [{'type': 'field', 'ip': ['127.0.0.0/8', '10.0.0.0/8', '172.16.0.0/12',
-                         '192.168.0.0/16', '169.254.0.0/16', '100.64.0.0/10', '::1/128', 'fc00::/7', 'fe80::/10'],
-                         'outboundTag': 'blocked'}]}}
+    blocked_ips = [
+        '0.0.0.0/8', '10.0.0.0/8', '100.64.0.0/10', '127.0.0.0/8',
+        '169.254.0.0/16', '172.16.0.0/12', '192.168.0.0/16', '198.18.0.0/15',
+        '224.0.0.0/4', '240.0.0.0/4', '::/128', '::1/128', 'fc00::/7',
+        'fe80::/10', 'ff00::/8',
+    ]
+    # Avoid changing the port of a deployed Shadowsocks profile.
+    stats_port = 13112 if settings.get('shadowsocks', {}).get('port') == 13111 else 13111
+    return {
+        'log': {'loglevel': 'warning'},
+        'inbounds': inbounds,
+        'outbounds': [
+            {'protocol': 'freedom', 'tag': 'direct',
+             'settings': {'finalRules': [{'action': 'block', 'ip': blocked_ips}]}},
+            {'protocol': 'blackhole', 'tag': 'blocked'},
+        ],
+        'routing': {'domainStrategy': 'IPIfNonMatch', 'rules': [
+            {'type': 'field', 'ip': blocked_ips, 'outboundTag': 'blocked'},
+        ]},
+        'stats': {},
+        'api': {'tag': 'eng-stats', 'listen': f'127.0.0.1:{stats_port}', 'services': ['StatsService']},
+        'policy': {'levels': {'0': {'statsUserUplink': True, 'statsUserDownlink': True}}},
+    }
 
 
 def accounts_at(state):

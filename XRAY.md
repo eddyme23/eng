@@ -204,6 +204,24 @@ or browsing. Test each advertised link on a live VPS, including XHTTP over
 negotiated HTTP/2, REALITY target reachability, reconnects and existing protocols.
 Cloudflare proxy tests are separate from the direct DNS-only deployment.
 
+ENG's direct outbound blocks local, private, link-local and selected reserved
+destinations at routing and dial time. DNS-based destinations are checked against
+the resolved address. This applies to Xray traffic and leaves existing client
+credentials and inbound settings intact.
+
+The StatsService API listens on loopback TCP 13111 (13112 if an existing
+Shadowsocks listener uses 13111). Read counters without resetting them:
+
+```bash
+/usr/local/libexec/frimps-xray api statsquery --server=127.0.0.1:13111 --pattern=user
+```
+
+Use the address in the running Xray config if the alternate port applies.
+Counters are in memory, restart with the core, and aggregate identical account
+labels across inbounds. Keep the output private. Local processes can query this
+listener; do not publish or forward it. An existing server needs to regenerate
+its Xray config and restart Xray to apply the policy.
+
 Real Xray v26.10.31 and nginx 1.26.3 loopback tests authenticate and transfer data
 twice through all 16 advertised combinations, plus a second independent
 Shadowsocks identity (34 sessions), including gRPC/TLS and XHTTP/TLS over HTTP/2,

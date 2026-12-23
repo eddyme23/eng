@@ -1,7 +1,8 @@
 """Real-core loopback tests; no VPS or carrier is contacted.
 
 XRAY_TEST_BINARY, PAYLOADGATE_TEST_BINARY and TLSMUX_TEST_BINARY opt in.
-The loopback HTTP destination is explicitly allowed ONLY in the test config.
+Set XRAY_TEST_PUBLIC_IP to an address assigned inside an isolated fixture
+namespace to exercise production egress rules instead of the loopback allowance.
 """
 import contextlib
 import base64
@@ -110,8 +111,12 @@ class XrayStreams(unittest.TestCase):
             users['shadowsocks'].append(dict(name='second', expiresAt='2099-01-01', password=base64.b64encode(b'second-test-key!').decode()))
             server = x.configuration(settings, users)
             server['log']['loglevel'] = 'debug'
-            server['routing']['rules'] = []  # Test fixture destination is loopback.
-            server['outbounds'][0]['settings'] = {'finalRules': [{'action': 'allow', 'ip': ['127.0.0.1/32']}]}
+            public_ip = os.environ.get('XRAY_TEST_PUBLIC_IP')
+            if not public_ip:
+                server['routing']['rules'] = []
+                server['outbounds'][0]['settings'] = {'finalRules': [{'action': 'allow', 'ip': ['127.0.0.1/32']}]}
+            stats_port = port()
+            server['api']['listen'] = f'127.0.0.1:{stats_port}'
             routes, inbound_ports = {}, []
             for inbound in server['inbounds']:
                 inbound['port'] = port()
@@ -135,7 +140,8 @@ class XrayStreams(unittest.TestCase):
             nginx_config = x.overlay_nginx(servers)
             for row, inbound in zip(x.TRANSPORTS, server['inbounds']):
                 nginx_config = nginx_config.replace(f'127.0.0.1:{row[3]}', f'127.0.0.1:{inbound["port"]}')
-            nginx_config = 'events { worker_connections 256; }\nhttp {\n' + nginx_config + '\n}\n'
+            nginx_config = ('events { worker_connections 256; }\nhttp {\n'
+                            'access_log logs/access.log;\n' + nginx_config + '\n}\n')
             (directory / 'nginx.conf').write_text(nginx_config)
             nginx = start([os.environ['NGINX_TEST_BINARY'], '-p', directory.as_posix() + '/', '-c', 'nginx.conf',
                            '-g', 'daemon off; master_process off;'], 'nginx-stdout.log')
@@ -145,6 +151,11 @@ class XrayStreams(unittest.TestCase):
                             '-h2-target', f'127.0.0.1:{h2_port}'], 'tlsmux.log')
             ready(tls_port, tlsmux)
             httpd = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+            if public_ip:
+                public_httpd = http.server.ThreadingHTTPServer((public_ip, httpd.server_port), Handler)
+                threading.Thread(target=public_httpd.serve_forever, daemon=True).start()
+                stack.callback(public_httpd.server_close)
+                stack.callback(public_httpd.shutdown)
             thread = threading.Thread(target=httpd.serve_forever, daemon=True)
             thread.start()
             stack.callback(httpd.server_close)
@@ -195,7 +206,8 @@ class XrayStreams(unittest.TestCase):
                                     s.settimeout(15)
                                     s.sendall(b'\x05\x01\x00')
                                     self.assertEqual(read_exact(s, 2), b'\x05\x00')
-                                    s.sendall(b'\x05\x01\x00\x01\x7f\x00\x00\x01' + httpd.server_port.to_bytes(2, 'big'))
+                                    s.sendall(b'\x05\x01\x00\x01' + socket.inet_aton(public_ip or '127.0.0.1')
+                                              + httpd.server_port.to_bytes(2, 'big'))
                                     response = read_exact(s, 4)
                                     self.assertEqual(response[1], 0)
                                     atyp = response[3]
@@ -210,6 +222,25 @@ class XrayStreams(unittest.TestCase):
                                         data += chunk
                                     self.assertTrue(data.startswith(b'HTTP/1.0 200'), data[:100])
                                     self.assertEqual(data.split(b'\r\n\r\n', 1)[1], BODY)
+                            if public_ip and (protocol, network, tls) == ('vless', 'ws', False):
+                                for destination in (b'\x01\x7f\x00\x00\x01',
+                                                    b'\x03\x09localhost'):
+                                    with socket.create_connection(('127.0.0.1', socks), timeout=3) as s:
+                                        s.sendall(b'\x05\x01\x00')
+                                        self.assertEqual(read_exact(s, 2), b'\x05\x00')
+                                        s.sendall(b'\x05\x01\x00' + destination + httpd.server_port.to_bytes(2, 'big'))
+                                        self.assertEqual(read_exact(s, 10)[1], 0)
+                                        s.sendall(b'GET / HTTP/1.1\r\nHost: localhost\r\n\r\n')
+                                        try:
+                                            self.assertFalse(s.recv(1), 'Blocked destination returned bytes')
+                                        except (TimeoutError, ConnectionResetError):
+                                            pass
+                                stats = json.loads(subprocess.check_output(
+                                    [binary, 'api', 'statsquery', f'--server=127.0.0.1:{stats_port}',
+                                     '--pattern=user>>>test>>>traffic'], text=True))
+                                counters = {row['name']: int(row['value']) for row in stats['stat']}
+                                self.assertGreater(counters['user>>>test>>>traffic>>>downlink'], len(BODY))
+                                self.assertGreater(counters['user>>>test>>>traffic>>>uplink'], 0)
                             if network in ('xhttp', 'grpc') and tls:
                                 self.assertIn('HTTP/2.0', (directory / 'logs/access.log').read_text())
                         except Exception:
