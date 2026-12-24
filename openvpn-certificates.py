@@ -63,6 +63,13 @@ def registry():
     return data
 
 
+def x509_utc(record, field):
+    try:
+        return getattr(record, field + '_utc')
+    except AttributeError:
+        return getattr(record, field).replace(tzinfo=dt.timezone.utc)
+
+
 def certificate_info(path):
     from cryptography import x509
     from cryptography.hazmat.primitives import hashes
@@ -75,8 +82,8 @@ def certificate_info(path):
     if len(names)!=1:raise ValueError('Unique client CN required')
     return dict(commonName=names[0].value,serial=format(c.serial_number,'x'),
                 fingerprint=c.fingerprint(hashes.SHA256()).hex(),
-                notBefore=c.not_valid_before.replace(tzinfo=dt.timezone.utc).isoformat(),
-                notAfter=c.not_valid_after.replace(tzinfo=dt.timezone.utc).isoformat())
+                notBefore=x509_utc(c, 'not_valid_before').isoformat(),
+                notAfter=x509_utc(c, 'not_valid_after').isoformat())
 
 
 def easyrsa(*args,days=None):
@@ -180,7 +187,7 @@ def audit(timer=True):
     run('openssl','crl','-in',CRL,'-noout','-verify','-CAfile',PKI/'ca.crt')
     from cryptography import x509
     current_crl=x509.load_pem_x509_crl(CRL.read_bytes())
-    if current_crl.next_update.replace(tzinfo=dt.timezone.utc)<=dt.datetime.now(dt.timezone.utc):raise ValueError('Client CRL expired')
+    if x509_utc(current_crl, 'next_update')<=dt.datetime.now(dt.timezone.utc):raise ValueError('Client CRL expired')
     print('Mixed-auth files/services verified; actual account login requires testing.')
 
 
@@ -351,7 +358,7 @@ def main():
             from cryptography import x509
             path=CRL
             current=x509.load_pem_x509_crl(path.read_bytes()) if path.exists() else None
-            if current is None or current.next_update.replace(tzinfo=dt.timezone.utc)<dt.datetime.now(dt.timezone.utc)+dt.timedelta(days=7):crl()
+            if current is None or x509_utc(current, 'next_update')<dt.datetime.now(dt.timezone.utc)+dt.timedelta(days=7):crl()
         else:
             for r in registry()['certificates']:print(r['id'],r['label'],r['status'],r['notAfter'])
 
