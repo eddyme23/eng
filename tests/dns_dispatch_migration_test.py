@@ -16,6 +16,23 @@ SLOW = '[Service]\nEnvironment=FRIMPS_SLOWDNS_MTU=1232\nExecStart=/etc/slowdns/s
 
 
 class MigrationTests(unittest.TestCase):
+    def test_slipstream_retries_only_missing_banner(self):
+        class MissingSSHBanner(ValueError):
+            pass
+
+        for outcomes, delays in (([MissingSSHBanner(), None], [2]),
+                                 ([MissingSSHBanner()] * 4, [2, 5, 10]),
+                                 ([ValueError('bad pin')], [])):
+            with patch.object(m, 'mod') as module, patch.object(m.time, 'sleep') as sleep:
+                module.return_value.MissingSSHBanner = MissingSSHBanner
+                module.return_value.probe.side_effect = outcomes
+                if outcomes[-1] is None:
+                    m.probe_slipstream('/fixture')
+                else:
+                    with self.assertRaises(type(outcomes[-1])):
+                        m.probe_slipstream('/fixture')
+                self.assertEqual([call.args[0] for call in sleep.call_args_list], delays)
+
     def test_cutover_retries_missing_ssh_banner_but_fails_on_persistent_error(self):
         class MissingSSHBanner(ValueError):
             pass

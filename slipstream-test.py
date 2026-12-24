@@ -132,6 +132,10 @@ def run_server(args):
     return subprocess.call(server_command(directory, config))
 
 
+class MissingSSHBanner(ValueError):
+    """A Slipstream connection closed without an SSH identification banner."""
+
+
 def probe(args):
     directory, config = load(args.directory)
     # Reserve a temporary loopback TCP port then immediately hand it to native client.
@@ -166,7 +170,7 @@ def probe(args):
                         break
                     banner.extend(data)
                 if not banner.startswith(b'SSH-2.0-'):
-                    raise ValueError('Encrypted Slipstream stream did not return a raw SSH banner.')
+                    raise MissingSSHBanner('Encrypted Slipstream stream did not return a raw SSH banner.')
             print(json.dumps({'result': 'strict-pinned QUIC/DNS stream reaches raw SSH',
                               'seconds': round(time.monotonic() - start, 3),
                               'passwordLogin': 'not tested', 'certificateLogin': 'not tested',

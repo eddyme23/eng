@@ -156,6 +156,19 @@ WantedBy=multi-user.target
 '''
 
 
+def probe_slipstream(candidate, resolver=None):
+    slip = mod('slipstream-test')
+    args = argparse.Namespace(directory=str(candidate), resolver=resolver)
+    for delay in (2, 5, 10, None):
+        try:
+            return slip.probe(args)
+        except slip.MissingSSHBanner:
+            if delay is None:
+                raise
+            print('Slipstream probe closed before the SSH banner. Retrying.', file=sys.stderr)
+            time.sleep(delay)
+
+
 def encrypted_checks(record):
     # Both streams must reach raw SSH, not just return a synthetic DNS answer.
     client = mod('slowdns-audit-check').verified_client()
@@ -170,8 +183,7 @@ def encrypted_checks(record):
                 raise
             print('DNSTT probe closed before the SSH banner. Retrying.', file=sys.stderr)
             time.sleep(attempt + 1)
-    args = argparse.Namespace(directory=record['candidate'], resolver=record['listen'])
-    mod('slipstream-test').probe(args)
+    probe_slipstream(record['candidate'], record['listen'])
 
 
 def audit_record(record, streams=True):
@@ -341,7 +353,7 @@ def apply(args):
         run('systemctl', 'daemon-reload')
         run('systemctl', 'enable', '--now', 'frimps-slipstream.service')
         wait_owned('frimps-slipstream.service', slip['listen'])
-        mod('slipstream-test').probe(argparse.Namespace(directory=str(candidate), resolver=None))
+        probe_slipstream(candidate)
         # Enable dispatcher boot ownership before moving the SlowDNS listener.
         run('systemctl', 'enable', 'frimps-dns-dispatch.service')
         atomic(DROPIN, *contents[DROPIN])
