@@ -12,8 +12,11 @@ if ! command -v badvpn-udpgw >/dev/null 2>&1; then
   chmod 755 /usr/local/bin/badvpn-udpgw
 fi
 install -d -m 700 /etc/frimps-udp-custom
-curl -fL --retry 3 -o /etc/frimps-udp-custom/udp-custom 'https://raw.githubusercontent.com/mahpud896/UDP-Custom/d7bb82abb6b36f1320bc349f36c0746b335a9ff9/bin/udp-custom-linux-amd64'
-chmod 700 /etc/frimps-udp-custom/udp-custom
+binary_tmp="$(mktemp /etc/frimps-udp-custom/.udp-custom.XXXXXX)"
+trap 'rm -f -- "$binary_tmp"' EXIT
+curl -fL --retry 3 -o "$binary_tmp" 'https://raw.githubusercontent.com/mahpud896/UDP-Custom/d7bb82abb6b36f1320bc349f36c0746b335a9ff9/bin/udp-custom-linux-amd64'
+chmod 700 "$binary_tmp"
+mv -fT -- "$binary_tmp" /etc/frimps-udp-custom/udp-custom
 curl -fL --retry 3 -o /etc/frimps-udp-custom/config.json 'https://raw.githubusercontent.com/mahpud896/UDP-Custom/d7bb82abb6b36f1320bc349f36c0746b335a9ff9/config/config.json'
 command -v jq >/dev/null || { echo 'install jq' >&2; exit 1; }
 config_tmp="$(mktemp /etc/frimps-udp-custom/.config.XXXXXX)"
