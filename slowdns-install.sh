@@ -22,6 +22,11 @@ build=/var/cache/frimps-dnstt/upstream-20260501
 # Existing servers use the tested transactional activation path, preserving
 # effective listener, identity, SSH backend and response-size settings.
 if [[ -s /etc/systemd/system/frimps-slowdns.service && -x /etc/slowdns/sldns-server ]]; then
+  # Release the staging socket before optional DNS dispatcher setup. Leave
+  # an operator's already-running test service alone.
+  if ! systemctl is-active --quiet frimps-dnstt-ssh-test.service; then
+    trap 'systemctl stop frimps-dnstt-ssh-test.service' EXIT
+  fi
   bash "$script_dir/dnstt-ssh.sh" stage --implementation upstream-20260501 --backend ssh --build "$build"
   bash "$script_dir/dnstt-ssh.sh" activate --implementation upstream-20260501 --backend ssh
   exit 0
