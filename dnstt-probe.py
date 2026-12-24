@@ -44,6 +44,10 @@ def echo_server(listener):
         threading.Thread(target=echo, args=(sock,), daemon=True).start()
 
 
+class MissingSSHBanner(ValueError):
+    """An established tunnel closed before delivering an SSH banner."""
+
+
 def probe(client, server=None, domain='eng-probe.example', keys=None, ssh_target=None,
           transport='udp', resolver=None, timeout=20):
     """Local mode starts a candidate server. External mode never starts services."""
@@ -108,7 +112,7 @@ def probe(client, server=None, domain='eng-probe.example', keys=None, ssh_target
                             break
                         reply += part
                     if not reply.startswith(b'SSH-'):
-                        raise ValueError('Encrypted tunnel returned no SSH identification banner')
+                        raise MissingSSHBanner('Encrypted tunnel returned no SSH identification banner')
                     result = 'encrypted tunnel to raw SSH banner'
                 else:
                     payload = b'ENG encrypted DNSTT round-trip\x00' + os.urandom(32768)

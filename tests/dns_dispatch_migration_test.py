@@ -16,6 +16,37 @@ SLOW = '[Service]\nEnvironment=FRIMPS_SLOWDNS_MTU=1232\nExecStart=/etc/slowdns/s
 
 
 class MigrationTests(unittest.TestCase):
+    def test_cutover_retries_missing_ssh_banner_but_fails_on_persistent_error(self):
+        class MissingSSHBanner(ValueError):
+            pass
+
+        error = RuntimeError('missing banner')
+        error.__cause__ = MissingSSHBanner()
+        record = dict(listen='192.0.2.4:53', slowDomain='ns.example.com', candidate='/fixture')
+        for outcomes, succeeds in (([error, None], True), ([error] * 3, False),
+                                   ([RuntimeError('bad config')], False)):
+            with self.subTest(succeeds=succeeds, attempts=len(outcomes)), ExitStack() as stack:
+                probe = stack.enter_context(patch.object(m, 'mod'))
+                modules = {
+                    'slowdns-audit-check': types.SimpleNamespace(verified_client=lambda: '/client'),
+                    'dnstt-probe': types.SimpleNamespace(MissingSSHBanner=MissingSSHBanner),
+                    'slipstream-test': types.SimpleNamespace(),
+                }
+                from unittest.mock import Mock
+                modules['dnstt-probe'].probe = Mock(side_effect=outcomes)
+                modules['slipstream-test'].probe = Mock()
+                probe.side_effect = modules.__getitem__
+                stack.enter_context(patch.object(m.time, 'sleep'))
+                stack.enter_context(redirect_stderr(io.StringIO()))
+                if succeeds:
+                    m.encrypted_checks(record)
+                    modules['slipstream-test'].probe.assert_called_once()
+                else:
+                    with self.assertRaises(RuntimeError):
+                        m.encrypted_checks(record)
+                    modules['slipstream-test'].probe.assert_not_called()
+                self.assertEqual(modules['dnstt-probe'].probe.call_count, len(outcomes))
+
     def test_dns_reservation_coexists_with_udpx1707(self):
         for ports in ('53, 443, 1194, 4000','53, 443, 1194, 4000, 1707','53, 443, 1194, 1707, 4000'):
             self.assertTrue(m.reserves_dns('udp dport { '+ports+' } accept'))

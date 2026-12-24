@@ -77,7 +77,10 @@ def parse_slow(text):
 def free(endpoint):
     host, port = endpoint.rsplit(':', 1)
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-        sock.bind((host, int(port)))
+        try:
+            sock.bind((host, int(port)))
+        except OSError as error:
+            raise ValueError(f'Cannot bind required UDP listener {endpoint}: {error.strerror}') from error
 
 
 def owned(unit, endpoint):
@@ -153,13 +156,21 @@ WantedBy=multi-user.target
 '''
 
 
-def encrypted_checks(record, through_dispatcher=True):
+def encrypted_checks(record):
     # Both streams must reach raw SSH, not just return a synthetic DNS answer.
     client = mod('slowdns-audit-check').verified_client()
-    endpoint = record['listen'] if through_dispatcher else SLOW
-    mod('dnstt-probe').probe(client, domain=record['slowDomain'], keys=Path('/etc/slowdns'),
-        resolver=endpoint, ssh_target='127.0.0.1:22', transport='udp', timeout=20)
-    args = argparse.Namespace(directory=record['candidate'], resolver=record['listen'] if through_dispatcher else None)
+    probe = mod('dnstt-probe')
+    for attempt in range(3):
+        try:
+            probe.probe(client, domain=record['slowDomain'], keys=Path('/etc/slowdns'),
+                        resolver=record['listen'], ssh_target='127.0.0.1:22', transport='udp', timeout=20)
+            break
+        except RuntimeError as error:
+            if attempt == 2 or not isinstance(error.__cause__, probe.MissingSSHBanner):
+                raise
+            print('DNSTT probe closed before the SSH banner. Retrying.', file=sys.stderr)
+            time.sleep(attempt + 1)
+    args = argparse.Namespace(directory=record['candidate'], resolver=record['listen'])
     mod('slipstream-test').probe(args)
 
 
