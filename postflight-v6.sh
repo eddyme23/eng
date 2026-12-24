@@ -73,6 +73,13 @@ domain="$(jq -r '.primaryDomain // empty' /etc/frimps-v6/routes.json 2>/dev/null
 if [[ -n "$domain" ]] && getent ahostsv6 "$domain" 2>/dev/null | grep -q .; then
   printf '[warn] %s publishes IPv6; keep UDP range protocol clients on its IPv4 A record until IPv6 UDP routing is configured.\n' "$domain" >&2
 fi
-systemctl is-active --quiet certbot.timer && printf '[ok] service certbot.timer\n' || { printf '[fail] service certbot.timer\n' >&2; failed=1; }
+runtime_env="${V6_STATE_DIR:-/etc/frimps-v6}/runtime.env"
+[[ ! -r "$runtime_env" ]] || source "$runtime_env"
+cert_file="${V6_CERT_FILE:-${V6_STORED_CERT_FILE:-}}"
+if [[ "$cert_file" == /etc/frimps-v6/self-signed/*/fullchain.pem ]]; then
+  printf '[ok] self-signed TLS selected; ACME renewal timer is optional\n'
+else
+  service_check certbot.timer
+fi
 [[ $failed -eq 0 ]] || exit 1
 printf 'Frimps post-install verification passed.\n'

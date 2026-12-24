@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import socket
+import struct
 import subprocess
 import tempfile
 import threading
@@ -46,6 +47,27 @@ def echo_server(listener):
 
 class MissingSSHBanner(ValueError):
     """An established tunnel closed before delivering an SSH banner."""
+
+
+def close_ssh_probe(connection, identified=False):
+    """Send a normal SSH disconnect while the native tunnel can still deliver it."""
+    try:
+        if not identified:
+            connection.sendall(b'SSH-2.0-ENG-audit\r\n')
+        payload = b'\x01' + struct.pack('>III', 11, 0, 0)
+        padding = 8 - ((5 + len(payload)) % 8)
+        if padding < 4:
+            padding += 8
+        connection.sendall(struct.pack('>IB', 1 + len(payload) + padding, padding) + payload + os.urandom(padding))
+        connection.shutdown(socket.SHUT_WR)
+        deadline = time.monotonic() + 2
+        for _ in range(4):
+            connection.settimeout(max(0.01, deadline - time.monotonic()))
+            if not connection.recv(4096) or time.monotonic() >= deadline:
+                break
+    except OSError:
+        # The banner is the audit result; disconnect delivery is best effort.
+        pass
 
 
 def probe(client, server=None, domain='eng-probe.example', keys=None, ssh_target=None,
@@ -114,6 +136,7 @@ def probe(client, server=None, domain='eng-probe.example', keys=None, ssh_target
                     if not reply.startswith(b'SSH-'):
                         raise MissingSSHBanner('Encrypted tunnel returned no SSH identification banner')
                     result = 'encrypted tunnel to raw SSH banner'
+                    close_ssh_probe(connection)
                 else:
                     payload = b'ENG encrypted DNSTT round-trip\x00' + os.urandom(32768)
                     connection.sendall(payload)

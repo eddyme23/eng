@@ -160,12 +160,14 @@ chmod 600 "$state_dir/ssh-capacity.env"
 systemctl daemon-reload
 systemctl restart $units
 systemctl is-active --quiet frimps-v6-ssh-backend $units
-V6_STATE_DIR="$state_dir" python3 - <<'PY_TUNNEL'
+[[ ! -r "$state_dir/runtime.env" ]] || source "$state_dir/runtime.env"
+V6_STATE_DIR="$state_dir" V6_PROBE_CERT="${V6_CERT_FILE:-${V6_STORED_CERT_FILE:-/etc/certificates/main.crt}}" python3 - <<'PY_TUNNEL'
 import json,os,socket,ssl
 from pathlib import Path
 state=Path(os.environ['V6_STATE_DIR'])
 domain=json.loads((state/'routes.json').read_text())['primaryDomain']
 context=ssl.create_default_context()
+context.load_verify_locations(cafile=os.environ['V6_PROBE_CERT'])
 context.set_alpn_protocols(['http/1.1'])
 with socket.create_connection(('127.0.0.1',443),timeout=5) as raw:
  with context.wrap_socket(raw,server_hostname=domain) as s:

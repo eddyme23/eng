@@ -74,6 +74,7 @@ class ManagerTransactions(unittest.TestCase):
      self.assertFalse(any(c[:3]==('systemctl','enable','--now') for c in calls[count:]))
      unit=paths['UNIT_FILE'].read_text()
      self.assertIn('DynamicUser=yes',unit);self.assertIn('LoadCredential=server.key:',unit)
+     self.assertIn('--key-file ${CREDENTIALS_DIRECTORY}/server.key',unit)
      self.assertIn('CapabilityBoundingSet=\n',unit)
  def test_install_idempotent(self):self.lifecycle(False)
  def test_failed_start_rolls_back(self):self.lifecycle(True)

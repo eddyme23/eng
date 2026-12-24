@@ -19,7 +19,7 @@ packages=(
   ca-certificates curl wget git jq openssl unzip tar
   iproute2 nftables net-tools procps bind9-dnsutils cron libcrypt1
   nginx haproxy dropbear-bin openssh-server openvpn easy-rsa stunnel4
-  nodejs npm golang-go wireguard-tools python3 python3-cryptography
+  nodejs golang-go wireguard-tools python3 python3-cryptography
   certbot python3-certbot-dns-cloudflare
 )
 if command -v apt-cache >/dev/null; then

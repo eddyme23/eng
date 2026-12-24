@@ -12,6 +12,10 @@ die() { echo "v6 bootstrap: $*" >&2; exit 1; }
 [[ -n "$domain" ]] || die "set V6_DOMAIN to the primary TLS hostname"
 [[ "$domain" =~ ^[A-Za-z0-9.-]+$ ]] || die "V6_DOMAIN is not a hostname"
 command -v jq >/dev/null 2>&1 || die "install jq before running the bootstrap"
+reservation="$state_dir/udpx-1707-reservation.json"
+if [[ -e "$reservation" ]]; then
+  jq -e '.schema == 1 and .owner == "eng-udpx-1707" and .port == 1707' "$reservation" >/dev/null || die 'invalid UDPx reservation'
+fi
 
 install -d -m 700 "$state_dir" "$backup_root"
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
@@ -36,6 +40,12 @@ cat > "$state_dir/routes.json" <<EOF
 }
 EOF
 chmod 600 "$state_dir/routes.json"
+if [[ -e "$reservation" ]]; then
+  routes_tmp="$(mktemp "$state_dir/.routes.json.XXXXXX")"
+  jq '.socksipRanges = ["1195-1706", "1708-3999"]' "$state_dir/routes.json" > "$routes_tmp"
+  chmod 600 "$routes_tmp"
+  mv "$routes_tmp" "$state_dir/routes.json"
+fi
 
 # Persist the selected TLS certificate paths.
 umask 077

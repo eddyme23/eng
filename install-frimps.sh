@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Fresh-server Frimps installer for Debian 12. It installs the prerequisites,
-# obtains a Cloudflare DNS-01 certificate, configures core and selected protocols,
+# Fresh-server Frimps installer for the Debian and Ubuntu releases listed below.
+# It installs prerequisites, configures TLS and the selected protocols,
 # then enables all Frimps-managed services for boot.
 set -euo pipefail
 
@@ -33,14 +33,17 @@ ask() {
 [[ -r /etc/os-release ]] || die 'cannot identify the operating system'
 # shellcheck disable=SC1091
 source /etc/os-release
-[[ "${ID:-}:${VERSION_ID:-}" == debian:12 ]] || die 'this installer currently supports Debian 12 only'
+case "${ID:-}:${VERSION_ID:-}" in
+  debian:12|debian:13|ubuntu:22.04|ubuntu:24.04|ubuntu:25.04|ubuntu:25.10) ;;
+  *) die 'supported installer targets are Debian 12/13 and Ubuntu 22.04/24.04/25.04/25.10' ;;
+esac
 
 # The one-line raw GitHub invocation runs a copy without the companion files.
 # Bootstrap the complete, reviewable repository before doing any installation.
 if [[ ! -f "$script_dir/install-v6.sh" ]]; then
   command -v apt-get >/dev/null || die 'apt-get is required'
   note 'Fetching the Frimps repository'
-  apt-get update
+  apt-get -o APT::Update::Error-Mode=any update
   DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certificates curl git
   if [[ -d "$repo_dir/.git" ]]; then
     [[ "$(git -C "$repo_dir" remote get-url origin)" == "$repo_url" ]] || die "repository origin does not match $repo_url"
@@ -54,7 +57,7 @@ if [[ ! -f "$script_dir/install-v6.sh" ]]; then
 fi
 
 note 'Frimps fresh-server setup'
-printf 'Cloudflare DNS validation is used to issue a certificate for the primary domain.\n\n'
+printf 'Cloudflare DNS-01 is recommended for a publicly trusted certificate. Leave the token blank to use a self-signed certificate.\n\n'
 # A retry after an interrupted fresh installation must preserve generated UDP
 # credentials when the corresponding prompt is left blank.
 if [[ -r "$state_dir/service-options.env" ]]; then
@@ -65,13 +68,14 @@ previous_zivpn_password="${V6_ZIVPN_PASSWORD:-}"
 previous_hy2_password="${V6_HYSTERIA2_OBFS:-}"
 domain="$(ask 'Primary domain' '')"
 valid_host "$domain" || die 'primary domain is invalid'
-email="$(ask "Let's Encrypt email" '')"
-[[ "$email" =~ ^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$ ]] || die 'email is invalid'
-
-# Intentionally not silent: the user requested the Cloudflare token be shown
-# while it is typed. It is never echoed later or written to logs.
-read -r -p 'Cloudflare API token (shown while typing): ' cf_token
-valid_token "$cf_token" || die 'Cloudflare API token is invalid'
+email="${FRIMPS_LETSENCRYPT_EMAIL:-edddxxxemma@gmail.com}"
+read -r -s -p 'Cloudflare DNS API token (blank for self-signed): ' cf_token
+printf '\n'
+if [[ -n $cf_token ]]; then
+  valid_token "$cf_token" || die 'Cloudflare API token is invalid'
+  [[ "$email" =~ ^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$ ]] ||
+    die 'Set FRIMPS_LETSENCRYPT_EMAIL to your ACME contact email for Cloudflare DNS-01'
+fi
 
 slowdns_ns="$(ask 'SlowDNS nameserver' "ns-$domain")"
 valid_host "$slowdns_ns" || die 'SlowDNS nameserver is invalid'
@@ -102,11 +106,6 @@ if [[ $install_masterdns == 1 ]]; then
     [[ "$masterdns_ns" != "$existing_dns" && "$masterdns_ns" != *."$existing_dns" && "$existing_dns" != *."$masterdns_ns" ]] || die 'MasterDNS domain must not overlap SlowDNS or Slipstream'
   done
 fi
-if [[ $install_icmp == 1 ]]; then
-  icmp_ip="$(icmp_setup_address "$state_dir")" || die 'Cannot select the local ICMP IPv4'
-  [[ "$icmp_ip" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || die 'ICMP requires this VPS IPv4'
-  printf 'ICMP will use this VPS IPv4 automatically: %s\n' "$icmp_ip"
-fi
 shared_obfs="$(ask 'Shared Hysteria 1 / ZiVPN obfuscation' "${V6_HYSTERIA1_OBFS:-frimps-9d4a7f21}")"
 [[ "$shared_obfs" =~ ^[A-Za-z0-9._-]{1,64}$ ]] || die 'obfuscation is invalid'
 read -r -p 'ZiVPN / Hysteria 1 password (shown while typing; blank = securely generate): ' zivpn_password
@@ -118,14 +117,20 @@ valid_token "$hy2_password" || die 'Hysteria 2 password must be 12-128 letters, 
 enable_bbr="$(ask 'Enable native kernel BBR when available (yes/no)' 'yes')"
 [[ "$enable_bbr" =~ ^(yes|no)$ ]] || die 'answer yes or no for BBR'
 
-note 'Installing Debian dependencies'
-apt-get update
+note 'Installing system dependencies'
+apt-get -o APT::Update::Error-Mode=any update
 DEBIAN_FRONTEND=noninteractive apt-get install -y \
   ca-certificates curl wget git jq openssl unzip tar \
   iproute2 nftables net-tools procps bind9-dnsutils cron libcrypt1 \
   nginx haproxy dropbear-bin openssh-server openvpn easy-rsa stunnel4 \
-  nodejs npm golang-go wireguard-tools python3 python3-cryptography \
+  nodejs golang-go wireguard-tools python3 python3-cryptography \
   certbot python3-certbot-dns-cloudflare
+
+if [[ $install_icmp == 1 ]]; then
+  icmp_ip="$(icmp_setup_address "$state_dir")" || die 'Cannot select the local ICMP IPv4'
+  [[ "$icmp_ip" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || die 'ICMP requires this VPS IPv4'
+  printf 'ICMP will use this VPS IPv4 automatically: %s\n' "$icmp_ip"
+fi
 
 download_release_asset() {
   local owner="$1" repo="$2" tag="$3" asset="$4" digest="$5" destination="$6" actual
@@ -172,19 +177,32 @@ EOF
   fi
 fi
 
-note "Obtaining the primary-domain TLS certificate from Let's Encrypt"
+note 'Configuring the primary-domain TLS certificate'
 systemctl stop nginx haproxy 2>/dev/null || true
-install -d -m 700 /etc/letsencrypt
-cf_credentials=/etc/letsencrypt/cloudflare.ini
-umask 077
-printf 'dns_cloudflare_api_token = %s\n' "$cf_token" > "$cf_credentials"
-unset cf_token
-certbot certonly --non-interactive --agree-tos --email "$email" \
-  --dns-cloudflare --dns-cloudflare-credentials "$cf_credentials" \
-  --dns-cloudflare-propagation-seconds 60 --cert-name "$domain" \
-  --renew-with-new-domains -d "$domain"
 cert_file="/etc/letsencrypt/live/$domain/fullchain.pem"
 key_file="/etc/letsencrypt/live/$domain/privkey.pem"
+umask 077
+if [[ -n $cf_token ]]; then
+  install -d -m 700 /etc/letsencrypt
+  cf_credentials=/etc/letsencrypt/cloudflare.ini
+  printf 'dns_cloudflare_api_token = %s\n' "$cf_token" > "$cf_credentials"
+  unset cf_token
+  certbot certonly --non-interactive --agree-tos --email "$email" \
+    --dns-cloudflare --dns-cloudflare-credentials "$cf_credentials" \
+    --dns-cloudflare-propagation-seconds 60 --cert-name "$domain" \
+    --renew-with-new-domains -d "$domain"
+elif [[ ! -s $cert_file || ! -s $key_file ]]; then
+  cert_dir="/etc/frimps-v6/self-signed/$domain"
+  install -d -m 700 "$cert_dir"
+  cert_file="$cert_dir/fullchain.pem"
+  key_file="$cert_dir/privkey.pem"
+  if [[ ! -e $cert_file && ! -e $key_file ]]; then
+    openssl req -x509 -newkey rsa:2048 -nodes -days 365 \
+      -subj "/CN=$domain" -addext "subjectAltName=DNS:$domain" \
+      -keyout "$key_file" -out "$cert_file"
+  fi
+  printf 'Self-signed TLS certificate at %s. Clients must trust it explicitly.\n' "$cert_file"
+fi
 [[ -s "$cert_file" && -s "$key_file" ]] || die 'certificate issuance did not produce expected files'
 
 export V6_DOMAIN="$domain" V6_CERT_FILE="$cert_file" V6_KEY_FILE="$key_file"
@@ -221,6 +239,12 @@ bash "$script_dir/install-remaining-services.sh"
 systemctl enable --now frimps-v6-udp-routing.service
 if [[ -e "$state_dir/openvpn-certificate-service.json" ]]; then
   # A previous install may have completed OpenVPN before a later step failed.
+  # Its services may have been started but not enabled before a reboot.
+  openvpn_units=(frimps-openvpn-udp.service frimps-openvpn-tcp.service frimps-openvpn-certificates.timer)
+  for unit in "${openvpn_units[@]}"; do
+    [[ ! -e "$state_dir/stopped-services/$unit" ]] || die "OpenVPN prerequisite $unit was stopped by the operator"
+  done
+  systemctl enable --now "${openvpn_units[@]}"
   bash "$script_dir/openvpn-certificates.sh" audit
 else
   bash "$script_dir/openvpn-install.sh"
@@ -265,7 +289,9 @@ bash "$script_dir/xray-install.sh"
 
 note 'Enabling every installed Frimps service for this boot and future boots'
 bash "$script_dir/refresh-menu-v6.sh"
-systemctl enable --now certbot.timer
+if [[ $cert_file == /etc/letsencrypt/live/* ]]; then
+  systemctl enable --now certbot.timer
+fi
 # UDP Custom may create legacy catch-all NAT rules when its backend starts.
 # Retire them only after all native replacements and backends are running,
 # and install the same ordered cleanup for subsequent boots.
@@ -277,7 +303,8 @@ bash "$script_dir/udpx-manage.sh" install
 bash "$script_dir/udpx-1707.sh" activate
 bash "$script_dir/postflight-v6.sh"
 
-required_units='ssh cron frimps-health.timer certbot.timer frimps-account-cleanup.timer frimps-v6-ssh-backend frimps-v6-dropbear frimps-v6-sshws frimps-v6-payloadgate frimps-v6-tlsmux frimps-v6-udp-routing frimps-v6-wireguard-nat frimps-openvpn-nat frimps-openvpn-udp frimps-openvpn-tcp frimps-openvpn-gateway frimps-openvpn-stunnel frimps-openvpn-bshield hysteria1-server hysteria2-server wg-quick@wg0 frimps-slowdns zivpn frimps-badvpn frimps-udp-custom frimps-socksip-network frimps-socksip nginx haproxy'
+required_units='ssh cron frimps-health.timer frimps-account-cleanup.timer frimps-v6-ssh-backend frimps-v6-dropbear frimps-v6-sshws frimps-v6-payloadgate frimps-v6-tlsmux frimps-v6-udp-routing frimps-v6-wireguard-nat frimps-openvpn-nat frimps-openvpn-udp frimps-openvpn-tcp frimps-openvpn-gateway frimps-openvpn-stunnel frimps-openvpn-bshield hysteria1-server hysteria2-server wg-quick@wg0 frimps-slowdns zivpn frimps-badvpn frimps-udp-custom frimps-socksip-network frimps-socksip nginx haproxy'
+[[ $cert_file != /etc/letsencrypt/live/* ]] || required_units+=' certbot.timer'
 required_units+=' frimps-bhttp frimps-bhttp2 frimps-bhttp-mux'
 required_units+=" $(fresh_transport_units)"
 required_units+=' frimps-fastdns frimps-udpx frimps-openvpn-certificates.timer'

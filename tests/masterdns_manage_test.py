@@ -17,6 +17,18 @@ spec.loader.exec_module(m)
 
 
 class Contract(unittest.TestCase):
+    def test_host_pin_retries_transient_keyscan_failure_and_stays_fail_closed(self):
+        failure = subprocess.CalledProcessError(1, ['ssh-keyscan'])
+        success = subprocess.CompletedProcess([], 0, stdout='127.0.0.1 ssh-ed25519 AQID\n')
+        with patch.object(m.d, 'run', side_effect=[failure, success]) as run, patch.object(m.time, 'sleep') as sleep:
+            self.assertTrue(m.host_pin().startswith('SHA256:'))
+            self.assertEqual(run.call_count, 2)
+            sleep.assert_called_once_with(1)
+        with patch.object(m.d, 'run', side_effect=failure) as run, patch.object(m.time, 'sleep'):
+            with self.assertRaises(subprocess.CalledProcessError):
+                m.host_pin()
+            self.assertEqual(run.call_count, 3)
+
     def test_profile_and_key_convention(self):
         self.assertEqual(m.domain('Md.Example.test.'), 'md.example.test')
         for bad in ('a', '-a.example', 'a..example', 'a/' + 'x' * 100):
@@ -38,7 +50,7 @@ class Contract(unittest.TestCase):
     def test_unit_uses_readonly_credentials_and_no_public_bind(self):
         text = m.unit_text()
         for setting in ('DynamicUser=yes', 'LoadCredential=transport.key:',
-                        'LoadCredential=server.toml:', 'ProtectSystem=strict',
+                        'LoadCredential=server.toml:', '-config ${CREDENTIALS_DIRECTORY}/server.toml', 'ProtectSystem=strict',
                         'CapabilityBoundingSet=\n', 'GOMEMLIMIT=192MiB'):
             self.assertIn(setting, text)
         self.assertNotIn('CAP_NET_ADMIN', text)

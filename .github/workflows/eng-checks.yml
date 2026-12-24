@@ -8,9 +8,12 @@ permissions:
   contents: read
 
 jobs:
-  debian-12:
+  debian:
+    strategy:
+      matrix:
+        release: [12, 13]
     runs-on: ubuntu-latest
-    container: debian:12
+    container: debian:${{ matrix.release }}
     steps:
       - name: Install test dependencies
         run: |

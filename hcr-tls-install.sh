@@ -10,7 +10,15 @@ if [[ -e /etc/systemd/system/frimps-hcr-tls.service ]]; then
  exit 0
 fi
 tmp_dir=$(mktemp -d)
-cleanup() { rm -rf -- "$tmp_dir"; }
+unit_pending=0
+cleanup() {
+  if (( unit_pending )); then
+    systemctl disable --now frimps-hcr-tls.service >/dev/null 2>&1 || true
+    rm -f -- "$unit"
+    systemctl daemon-reload || true
+  fi
+  rm -rf -- "$tmp_dir"
+}
 trap cleanup EXIT
 command -v curl >/dev/null || { echo 'curl is required.' >&2; exit 1; }
 source_binary="$tmp_dir/hcr-server"
@@ -52,6 +60,7 @@ install -d -o root -g root -m 700 /opt/frimps-hcr-tls
 install -o root -g root -m 755 "$source_binary" /opt/frimps-hcr-tls/hcr-server
 version=$(/opt/frimps-hcr-tls/hcr-server -version)
 [[ $version =~ ^hcr-server\ version\ [0-9]+\.[0-9]+\.[0-9]+(\ -\ Patch\ [1-9][0-9]*)?$ ]] || { echo 'Unexpected HCR version output.' >&2; exit 1; }
+unit_pending=1
 cat > "$unit" <<EOF
 [Unit]
 Description=Frimps HCR TLS SSH transport
@@ -97,9 +106,10 @@ systemctl enable --now frimps-hcr-tls.service
 sleep 3
 systemctl is-active --quiet frimps-hcr-tls.service || { journalctl -u frimps-hcr-tls -n 30 --no-pager; exit 1; }
 [[ -n $(ss -H -ltn "sport = :$port") ]] || { echo 'Service has not opened the test port.' >&2; exit 1; }
-timeout 10 openssl s_client -connect "127.0.0.1:$port" -servername "$domain" -verify_hostname "$domain" -verify_return_error -CApath /etc/ssl/certs -brief </dev/null || { echo 'HCR TLS certificate/handshake verification failed.' >&2; exit 1; }
+timeout 10 openssl s_client -connect "127.0.0.1:$port" -servername "$domain" -verify_hostname "$domain" -verify_return_error -CAfile "$cert_file" -CApath /etc/ssl/certs -brief </dev/null || { echo 'HCR TLS certificate/handshake verification failed.' >&2; exit 1; }
 install -d -m 700 "$state_dir"
 printf 'HCR_TLS_PORT=%s\nHCR_MAX_DOWNLOAD_FRAME=%s\nHCR_DOWNLOAD_POLL_TIMEOUT=%s\n' "$port" "$frame" "$poll" > "$state_dir/hcr-tls.env"
 chmod 600 "$state_dir/hcr-tls.env"
+unit_pending=0
 bash "$script_dir/refresh-menu-v6.sh"
 printf '%s\n' "$version" "HCR TLS ready on TCP $port, forwarding to OpenSSH 22." "TLS server name/SNI: $domain (enable certificate verification)." 'Use HTTP Custom HCR TLS mode and an existing SSH account.' 'Allow this TCP port through any host or provider firewall if needed.' 'A running service does not yet establish a successful app connection.'

@@ -24,7 +24,7 @@ class FreshFirewallTest(unittest.TestCase):
         section = source[start:end]
         self.assertGreater(start, source.index('bash "$script_dir/udp-custom-install.sh"'))
         for cleanup_result in (0, 1):
-            code = ('set -euo pipefail\nscript_dir=/scripts\nnote() { :; }\n'
+            code = ('set -euo pipefail\nscript_dir=/scripts\ncert_file=/etc/letsencrypt/live/example.test/fullchain.pem\nnote() { :; }\n'
                     'systemctl() { :; }\n'
                     'bash() { echo "RUN $1"; '
                     'if [[ $1 == */apply-legacy-udp-fix.sh ]]; then return '
@@ -45,7 +45,20 @@ class FreshFirewallTest(unittest.TestCase):
         for audit_result in (0, 1):
             code = ('set -euo pipefail\nfailed=0\nscript_dir=/scripts\n'
                     'bash() { return ' + str(audit_result) + '; }\n'
-                    'jq() { :; }\nsystemctl() { :; }\n' + function + '\n' + tail)
+                    'jq() { :; }\nsystemctl() { :; }\nservice_check() { :; }\n' + function + '\n' + tail)
             result = self.run_shell(code)
             self.assertEqual(result.returncode, audit_result, result.stderr)
             self.assertEqual(b"post-install verification passed" in result.stdout, audit_result == 0)
+
+    def test_postflight_checks_renewal_timer_only_for_managed_acme_or_legacy_certificates(self):
+        source = (ROOT / "postflight-v6.sh").read_text(encoding="utf-8")
+        section = source[source.index('runtime_env='):source.index('[[ $failed -eq 0 ]]')]
+        for cert, timer_required in (("/etc/frimps-v6/self-signed/example.test/fullchain.pem", False),
+                                     ("/etc/letsencrypt/live/example.test/fullchain.pem", True),
+                                     ("/etc/certificates/main.crt", True)):
+            with tempfile.TemporaryDirectory() as directory:
+                code = ('set -euo pipefail\nV6_STATE_DIR="' + Path(directory).as_posix() + '"\n'
+                        'V6_CERT_FILE="' + cert + '"\nservice_check() { echo "TIMER $1"; }\n' + section)
+                result = self.run_shell(code)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(b"TIMER certbot.timer" in result.stdout, timer_required)

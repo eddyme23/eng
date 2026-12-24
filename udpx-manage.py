@@ -174,7 +174,7 @@ MemoryMax=128M
 WantedBy=multi-user.target
 '''
     # DynamicUser receives only a read-only credential, not the root-owned key directory.
-    unit=unit.replace(f'--key-file {KEY}', '--key-file %d/server.key')
+    unit=unit.replace(f'--key-file {KEY}', '--key-file ${CREDENTIALS_DIRECTORY}/server.key')
     unit=unit.replace('DynamicUser=yes','DynamicUser=yes\nLoadCredential=server.key:'+str(KEY))
     created=[]
     try:

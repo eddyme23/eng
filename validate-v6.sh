@@ -21,6 +21,12 @@ check grep -q 'location = /' "$state_dir/nginx-main-tls.conf"
 check grep -q -- '-http1-target 127.0.0.1:3102' "$state_dir/tlsmux.service"
 check grep -q -- '-ssh-target 127.0.0.1:143' "$state_dir/tlsmux.service"
 check grep -q -- '-ws-target 127.0.0.1:3103' "$state_dir/payloadgate.service"
-check jq -e '.socksipRanges == ["1195-3999"]' "$state_dir/routes.json"
+reservation="$state_dir/udpx-1707-reservation.json"
+if [[ -e "$reservation" ]]; then
+  check jq -e '.schema == 1 and .owner == "eng-udpx-1707" and .port == 1707' "$reservation"
+  check jq -e '.socksipRanges == ["1195-1706", "1708-3999"]' "$state_dir/routes.json"
+else
+  check jq -e '.socksipRanges == ["1195-3999"]' "$state_dir/routes.json"
+fi
 [[ $fail -eq 0 ]] || exit 1
 echo 'Frimps foundation validation passed.'

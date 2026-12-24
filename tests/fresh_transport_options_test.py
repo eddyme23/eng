@@ -115,7 +115,7 @@ class FreshOptions(unittest.TestCase):
 
     def test_fresh_installer_preserves_core_and_conditional_checks(self):
         source = (ROOT / 'install-frimps.sh').read_text(encoding='utf-8')
-        self.assertLess(source.index('fresh_transport_choices'), source.index("note 'Installing Debian dependencies'"))
+        self.assertLess(source.index('fresh_transport_choices'), source.index("note 'Installing system dependencies'"))
         self.assertLess(source.index('bash "$script_dir/slowdns-install.sh"'), source.index('\nfresh_transport_apply'))
         required = source[source.index("required_units='"):source.index('for unit in $required_units')]
         self.assertIn('frimps-slowdns', required)

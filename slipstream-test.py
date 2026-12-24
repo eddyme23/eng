@@ -2,6 +2,7 @@
 """Opt-in pinned Slipstream-to-OpenSSH candidate. No production mutation."""
 import argparse
 import hashlib
+import importlib.util
 import ipaddress
 import json
 import os
@@ -171,6 +172,10 @@ def probe(args):
                     banner.extend(data)
                 if not banner.startswith(b'SSH-2.0-'):
                     raise MissingSSHBanner('Encrypted Slipstream stream did not return a raw SSH banner.')
+                spec = importlib.util.spec_from_file_location('dnstt_probe', Path(__file__).with_name('dnstt-probe.py'))
+                probe_module = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(probe_module)
+                probe_module.close_ssh_probe(stream, identified=True)
             print(json.dumps({'result': 'strict-pinned QUIC/DNS stream reaches raw SSH',
                               'seconds': round(time.monotonic() - start, 3),
                               'passwordLogin': 'not tested', 'certificateLogin': 'not tested',

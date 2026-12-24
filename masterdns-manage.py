@@ -49,7 +49,15 @@ def transport_key(value):
 
 def host_pin():
     # Query the SSH22 listener: a stale host public-key file need not match its config.
-    result = d.run('ssh-keyscan', '-T', '5', '-p', '22', '-t', 'ed25519', '127.0.0.1', timeout=8)
+    # Fresh-install stream checks can briefly exhaust OpenSSH MaxStartups.
+    for attempt in range(3):
+        try:
+            result = d.run('ssh-keyscan', '-T', '5', '-p', '22', '-t', 'ed25519', '127.0.0.1', timeout=8)
+            break
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            if attempt == 2:
+                raise
+            time.sleep(attempt + 1)
     rows = [r.split() for r in result.stdout.splitlines() if r and not r.startswith('#')]
     if len(rows) != 1 or len(rows[0]) != 3 or rows[0][1] != 'ssh-ed25519':
         raise ValueError('SSH22 must provide one Ed25519 host key for the app pin')
@@ -153,6 +161,7 @@ def probe(data, resolver):
                     banner.extend(chunk)
                 if not banner.startswith(b'SSH-2.0-') or not banner.endswith(b'\n'):
                     raise ValueError('MasterDNS encrypted stream did not reach raw SSH22')
+                d.mod('dnstt-probe').close_ssh_probe(stream, identified=True)
         finally:
             child.terminate()
             try:
@@ -245,7 +254,7 @@ After=network-online.target ssh.service
 DynamicUser=yes
 LoadCredential=transport.key:{KEY}
 LoadCredential=server.toml:{CONFIG}
-ExecStart={BINARY} -config %d/server.toml -nowait
+ExecStart={BINARY} -config ${{CREDENTIALS_DIRECTORY}}/server.toml -nowait
 Restart=on-failure
 RestartSec=2
 NoNewPrivileges=yes

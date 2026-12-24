@@ -1,6 +1,6 @@
 # Multi Script
 
-Debian 12 Recommended; run as root. The installer requests a TLS certificate for the primary domain only, using Cloudflare DNS validation.
+Run as root on Debian 12 for the supported fresh-install path. Enter a Cloudflare DNS API token to request a Let's Encrypt certificate, or leave it blank to reuse an existing certificate or generate a self-signed certificate. Clients must explicitly trust a self-signed certificate. Use `FRIMPS_LETSENCRYPT_EMAIL` to override the installer’s default ACME contact without an email prompt.
 
 Installation:
 

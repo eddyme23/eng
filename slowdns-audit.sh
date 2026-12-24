@@ -44,7 +44,7 @@ echo 'OpenSSH authentication/forwarding policy (local default context):'
 timeout 5 /usr/sbin/sshd -T -C user=frimps-audit,host=localhost,addr=127.0.0.1,laddr=127.0.0.1,lport=22 2>/dev/null | grep -E '^(passwordauthentication|usepam|allowtcpforwarding|disableforwarding|maxstartups|logingracetime|permitrootlogin) ' || true
 if command -v nft >/dev/null; then
   policy="$(nft list table ip frimps_v6_udp 2>/dev/null)"
-  if [[ $policy == *'53, 443, 1194, 4000'* ]]; then echo '[OK] Frimps NAT table reserves UDP 53 (other tables/filter chains still require inspection)'; else echo '[FAIL] UDP 53 reservation missing from managed routing policy' >&2; failed=1; fi
+  if grep -Eq 'udp dport \{[[:space:]]*53[[:space:]]*,[^}]*\}[[:space:]]+accept([[:space:]]|$)' <<< "$policy"; then echo '[OK] Frimps NAT table reserves UDP 53 (other tables/filter chains still require inspection)'; else echo '[FAIL] UDP 53 reservation missing from managed routing policy' >&2; failed=1; fi
   if nft list ruleset 2>/dev/null | grep -Eq 'udp dport 1-65535 .*dnat to :36717'; then
     echo '[FAIL] A legacy all-port UDP-Custom DNAT can steal UDP 53; run apply-legacy-udp-fix.sh' >&2
     failed=1
