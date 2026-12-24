@@ -7,11 +7,18 @@ case "$(uname -m)" in x86_64|amd64) ;; *) echo 'SocksIP upstream binary requires
 apt-get update
 apt-get install -y curl iproute2 nftables ca-certificates
 install -d -m 700 /etc/frimps-socksip
-download="$(mktemp /etc/frimps-socksip/.udpServer.XXXXXX)"
-trap 'rm -f "$download"' EXIT
-curl -fL --retry 3 -o "$download" 'https://bitbucket.org/iopmx/udprequestserver/downloads/udpServer'
-printf 'b5d5df81ebfcc331ac523fdaebd18d56b1bb52e40a4ff9f3dbe878cc3c451563  %s\n' "$download" | sha256sum -c -
-install -m 700 "$download" /etc/frimps-socksip/udpServer
+binary=/etc/frimps-socksip/udpServer
+digest=b5d5df81ebfcc331ac523fdaebd18d56b1bb52e40a4ff9f3dbe878cc3c451563
+if ! printf '%s  %s\n' "$digest" "$binary" | sha256sum -c --status; then
+  download="$(mktemp /etc/frimps-socksip/.udpServer.XXXXXX)"
+  trap 'rm -f "$download"' EXIT
+  if ! curl -fL --retry 3 -o "$download" 'https://bitbucket.org/iopmx/udprequestserver/downloads/udpServer'; then
+    echo 'SocksIP upstream download failed. Stage the pinned binary from a trusted ENG backup and retry.' >&2
+    exit 1
+  fi
+  printf '%s  %s\n' "$digest" "$download" | sha256sum -c -
+  install -m 700 "$download" "$binary"
+fi
 install -m 700 "$script_dir/socksip-network.sh" /usr/local/libexec/frimps-socksip-network
 cat >/etc/systemd/system/frimps-socksip-network.service <<'EOF'
 [Unit]
