@@ -13,8 +13,17 @@ if ! printf '%s  %s\n' "$digest" "$binary" | sha256sum -c --status; then
   download="$(mktemp /etc/frimps-socksip/.udpServer.XXXXXX)"
   trap 'rm -f "$download"' EXIT
   if ! curl -fL --retry 3 -o "$download" 'https://bitbucket.org/iopmx/udprequestserver/downloads/udpServer'; then
-    echo 'SocksIP upstream download failed. Stage the pinned binary from a trusted ENG backup and retry.' >&2
-    exit 1
+    # The publisher's UDP Request image contains the same pinned binary.
+    # Fetch only the pinned layer and read one file without running the image.
+    echo 'Trying the publisher’s pinned UDP Request image layer.'
+    layer="$(mktemp /etc/frimps-socksip/.layer.XXXXXX)"
+    trap 'rm -f -- "$download" "$layer"' EXIT
+    layer_digest=b4ff4f3849b3ee3b2c255c325591ec42c049648e28a5413742e2893d72e8ba10
+    token="$(curl -fsSL 'https://auth.docker.io/token?service=registry.docker.io&scope=repository:newtoolsworks/udpr:pull' | jq -er '.token')"
+    curl -fsSL --retry 3 -H "Authorization: Bearer $token" \
+      -o "$layer" "https://registry-1.docker.io/v2/newtoolsworks/udpr/blobs/sha256:$layer_digest"
+    printf '%s  %s\n' "$layer_digest" "$layer" | sha256sum -c -
+    tar -xOzf "$layer" root/udpServer > "$download"
   fi
   printf '%s  %s\n' "$digest" "$download" | sha256sum -c -
   install -m 700 "$download" "$binary"

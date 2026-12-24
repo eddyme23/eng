@@ -219,10 +219,13 @@ bash "$script_dir/install-remaining-services.sh"
 # prerequisite immediately after staging it, before creating the first H1
 # account (which enables and starts the H1 service).
 systemctl enable --now frimps-v6-udp-routing.service
-bash "$script_dir/openvpn-install.sh"
-# Both password and unique certificate accounts use the same OpenVPN backends.
-# Enable before dependent UDPx/FastDNS services are installed.
-bash "$script_dir/openvpn-certificates.sh" enable
+if [[ -e "$state_dir/openvpn-certificate-service.json" ]]; then
+  # A previous install may have completed OpenVPN before a later step failed.
+  bash "$script_dir/openvpn-certificates.sh" audit
+else
+  bash "$script_dir/openvpn-install.sh"
+  bash "$script_dir/openvpn-certificates.sh" enable
+fi
 bash "$script_dir/hysteria1-install.sh"
 bash "$script_dir/hysteria1-accounts.sh" speed 1000 1000
 # Match the GF installation model: Hysteria 1's initial account identifier and
