@@ -1,6 +1,6 @@
 # Multi Script
 
-Run as root on Debian 12 for the supported fresh-install path. Enter a Cloudflare DNS API token to request a Let's Encrypt certificate, or leave it blank to reuse an existing certificate or generate a self-signed certificate. Clients must explicitly trust a self-signed certificate. Use `FRIMPS_LETSENCRYPT_EMAIL` to override the installer’s default ACME contact without an email prompt.
+Run as root on Debian 12, which is recommended. Enter a Cloudflare DNS API token to request a Let's Encrypt certificate or leave it blank to generate a self-signed certificate.
 
 Installation:
 
