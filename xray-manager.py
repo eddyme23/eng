@@ -453,7 +453,7 @@ def main():
     parser.add_argument('days', nargs='?', type=int, default=30)
     parser.add_argument('--domain')
     parser.add_argument('--reality-domain')
-    parser.add_argument('--reality-sni', default='www.apple.com')
+    parser.add_argument('--reality-sni', default='google.com')
     parser.add_argument('--shadowsocks-port', type=int, default=8388)
     parser.add_argument('--binary', default='/usr/local/libexec/frimps-xray')
     args = parser.parse_args()

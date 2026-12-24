@@ -100,7 +100,8 @@ exported SNI, public key, short ID and Vision flow. A different address does not
 require changing those authentication settings.
 
 REALITY's address and SNI are different: the address is your DNS-only hostname;
-the default SNI/target is `www.apple.com:443`. HAProxy selects REALITY using
+new installations default to SNI `google.com` and target `google.com:443`.
+Existing installations keep their saved SNI and target. HAProxy selects REALITY using
 that target SNI, **not** your DNS alias, because the alias is not sent in the TLS
 ClientHello. Other SNI values retain the existing TLS multiplexer route.
 
