@@ -147,6 +147,10 @@ class InstallTests(unittest.TestCase):
                 stack.enter_context(patch.object(installer, attr, path))
             routes = base / 'routes.json'
             routes.write_text('{"primaryDomain":"vpn.example.com","socksipRanges":["1195-3999"]}')
+            self_signed = base / 'self-signed' / 'vpn.example.com'
+            self_signed.mkdir(parents=True)
+            for filename in ('fullchain.pem', 'privkey.pem'):
+                (self_signed / filename).touch()
             before = routes.read_bytes()
             stack.enter_context(patch.object(installer, 'ROUTES', routes))
             stack.enter_context(patch.dict('sys.modules', {
@@ -166,10 +170,16 @@ class InstallTests(unittest.TestCase):
             self.assertEqual('0.0.0.0', config['bind'])
             self.assertTrue((installer.ROOT / 'panel.html').is_file())
             self.assertIn('LoadCredential=tls.key:', (installer.UNITS / 'frimps-panel.service').read_text())
+            self.assertIn(f'LoadCredential=tls.crt:{self_signed}/fullchain.pem', (installer.UNITS / 'frimps-panel.service').read_text())
             self.assertTrue((installer.HOOKS / 'eng-panel').is_file())
+            acme = installer.CERTIFICATES / 'vpn.example.com'
+            acme.mkdir()
+            for filename in ('fullchain.pem', 'privkey.pem'):
+                (acme / filename).touch()
             with patch('builtins.input', side_effect=AssertionError('upgrade must not prompt')), patch.object(installer.getpass, 'getpass', side_effect=AssertionError('upgrade must keep password')):
                 installer.main()
             self.assertEqual(config, json.loads((installer.STATE / 'web.json').read_text()))
+            self.assertIn(f'LoadCredential=tls.crt:{acme}/fullchain.pem', (installer.UNITS / 'frimps-panel.service').read_text())
             self.assertEqual(before, routes.read_bytes())
             for call in calls.call_args_list:
                 if 'restart' in call.args:
@@ -193,6 +203,13 @@ class InstallTests(unittest.TestCase):
             import panel_totp
             secret = panel_totp.new_secret()
             otp = panel_totp.code(secret, int(time.time()//30))
+            def simulate_certbot(command, *_args):
+                if command == 'certbot':
+                    issued = installer.CERTIFICATES / 'panel.example.com'
+                    issued.mkdir()
+                    for filename in ('fullchain.pem', 'privkey.pem'):
+                        (issued / filename).touch()
+            calls.side_effect = simulate_certbot
             with patch('sys.argv', ['panel-install.py','--central','--domain','panel.example.com','--local-name','France','--issue-certificate']), patch.object(panel_totp,'new_secret',return_value=secret), patch.object(installer.getpass,'getpass',return_value=otp), patch.object(installer.shutil,'which',return_value='/usr/bin/certbot'):
                 installer.main()
             central = json.loads((installer.STATE / 'web.json').read_text())

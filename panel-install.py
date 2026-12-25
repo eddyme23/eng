@@ -109,6 +109,12 @@ def main():
     # Validate existing cert/key before changing an installed panel.
     cert = CERTIFICATES / domain / 'fullchain.pem'
     key = cert.with_name('privkey.pem')
+    if not cert.is_file() and not args.issue_certificate:
+        local_cert = ROUTES.parent / 'self-signed' / domain / 'fullchain.pem'
+        local_key = local_cert.with_name('privkey.pem')
+        if local_cert.is_file() and local_key.is_file():
+            cert, key = local_cert, local_key
+            print('Using the ENG self-signed certificate. Trust it explicitly in your browser.')
     if not cert.is_file() and args.issue_certificate:
         if not CF_CREDENTIALS.is_file() or not shutil.which('certbot'):
             raise SystemExit('Existing ENG certbot and /etc/letsencrypt/cloudflare.ini are required to issue the panel certificate')
@@ -116,10 +122,9 @@ def main():
              '--dns-cloudflare-credentials', str(CF_CREDENTIALS),
              '--dns-cloudflare-propagation-seconds', '60', '--keep-until-expiring',
              '--cert-name', domain, '-d', domain)
-    if not cert.is_file() and not args.issue_certificate:
-        # load_cert_chain below remains the final cryptographic validation.
-        print('TLS certificate required for:', domain)
-        print('Use --issue-certificate to reuse the existing ENG Cloudflare DNS credentials.')
+    if not cert.is_file() or not key.is_file():
+        raise SystemExit(f'TLS certificate and private key required for {domain}. '
+                         'Use --issue-certificate if ENG Cloudflare DNS credentials are available.')
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.load_cert_chain(str(cert), str(key))
     if not old or port != old.get('port') or bind != old.get('bind'):
