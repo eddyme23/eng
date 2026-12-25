@@ -1,6 +1,6 @@
 # Multi Script
 
-Run as root on Debian 12, which is recommended. Enter a Cloudflare DNS API token to request a Let's Encrypt certificate or leave it blank to generate a self-signed certificate.
+Run as root on Debian 13, which is recommended. Enter a Cloudflare DNS API token to request a Let's Encrypt certificate or leave it blank to generate a self-signed certificate.
 
 Installation:
 
