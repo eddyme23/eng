@@ -29,7 +29,7 @@ bash ./install-frimps.sh
 | Xray VLESS / VMess / Trojan gRPC | 443 TLS, HTTP/2 |
 | Shadowsocks 2022 | 8388 TCP |
 | OpenVPN Websocket | 80, 8080, 8880; path `/openvpn` |
-| OpenVPN TLS | 443, 8433 TCP WebSocket TLS on 443 use path `/openvpn` |
+| OpenVPN TLS | 443, 8433 TCP WebSocket TLS use path `/openvpn` |
 | OpenVPN | TCP/UDP 1194 |
 | UDPx | UDP 1707, use OpenVPN profile & account |
 | FastDNS UDP | 5454, use OpenVPN profile & account |
