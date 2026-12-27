@@ -218,3 +218,11 @@ func TestCopyTunnelClosesBothDirectionsOnInboundEOF(t *testing.T) {
 		t.Fatal("relay stuck waiting on backend after inbound ended")
 	}
 }
+func TestOpenVPNUpgradeHeader(t *testing.T) {
+	if !hasWebSocketUpgrade([]byte("GET /openvpn HTTP/1.1\r\nUpgrade: WebSocket\r\n\r\n")) {
+		t.Fatal("existing upgrade missed")
+	}
+	if hasWebSocketUpgrade([]byte("GET /openvpn HTTP/1.1\r\nHost: example.test\r\n\r\n")) {
+		t.Fatal("raw payload misclassified")
+	}
+}

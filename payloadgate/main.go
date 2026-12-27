@@ -90,6 +90,20 @@ func hasWebSocketKey(header []byte) bool {
 	return false
 }
 
+func hasWebSocketUpgrade(header []byte) bool {
+	for _, line := range strings.Split(string(header), "\n")[1:] {
+		fields := strings.SplitN(line, ":", 2)
+		if len(fields) == 2 && strings.EqualFold(strings.TrimSpace(fields[0]), "Upgrade") {
+			for _, token := range strings.Split(fields[1], ",") {
+				if strings.EqualFold(strings.TrimSpace(token), "websocket") {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
 func copyTunnel(client, backend net.Conn, inbound func() error) {
 	var copies sync.WaitGroup
 	copies.Add(2)
@@ -112,6 +126,22 @@ func handle(client net.Conn, sshTarget, wsTarget, openvpnTarget string) {
 	websocket := hasWebSocketKey(header)
 	request := strings.Fields(strings.SplitN(string(header), "\n", 2)[0])
 	openvpn := len(request) >= 2 && request[0] == "GET" && request[1] == "/openvpn"
+	// Explicit SSL payload route; generic SSH upgrade requests stay unchanged.
+	peer, tlsIngress := client.RemoteAddr().(*net.TCPAddr)
+	tlsIngress = tlsIngress && peer.IP.Equal(net.IPv4(127, 0, 0, 2))
+	if len(request) >= 2 && (request[1] == "/openvpn-ssl" || (tlsIngress && openvpn && !hasWebSocketUpgrade(header) && !websocket)) {
+		if !tlsIngress || websocket {
+			return
+		}
+		backend, err := net.DialTimeout("tcp", "127.0.0.1:11940", 15*time.Second)
+		if err != nil {
+			return
+		}
+		defer backend.Close()
+		_ = client.SetDeadline(time.Time{})
+		copyTunnel(client, backend, func() error { _, err := io.Copy(backend, reader); return err })
+		return
+	}
 	xray := xrayTarget(request)
 	if xray != "" {
 		peer, ok := client.RemoteAddr().(*net.TCPAddr)

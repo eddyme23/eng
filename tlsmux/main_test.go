@@ -7,6 +7,24 @@ import (
 	"time"
 )
 
+func TestOpenVPNResetPreservesBytes(t *testing.T) {
+	for _, opcode := range []byte{7, 10} {
+		server, client := net.Pipe()
+		packet := make([]byte, 16)
+		packet[1], packet[2] = 14, opcode<<3
+		go func() { _, _ = client.Write(packet); client.Close() }()
+		target, reader, err := classifyWithLimits(server, "ssh", "http", time.Second, time.Second, "ovpn")
+		if err != nil || target != "ovpn" {
+			t.Fatalf("target=%q error=%v", target, err)
+		}
+		data, err := io.ReadAll(reader)
+		server.Close()
+		if err != nil || string(data) != string(packet) {
+			t.Fatalf("packet changed: %x %v", data, err)
+		}
+	}
+}
+
 func TestClassifyPreservesStream(t *testing.T) {
 	for _, tc := range []struct{ data, target string }{{"SSH-2.0-client\r\n", "ssh"}, {"GET / HTTP/1.1\r\n", "http"}, {"GET /openvpn HTTP/1.1\r\n", "http"}} {
 		t.Run(tc.target+tc.data[:3], func(t *testing.T) {

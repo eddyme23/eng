@@ -56,6 +56,7 @@ func main() {
 	certPath := flag.String("cert", "/etc/certificates/main.crt", "certificate file")
 	keyPath := flag.String("key", "/etc/certificates/main.key", "private key file")
 	sshTarget := flag.String("ssh-target", "127.0.0.1:143", "raw SSH target")
+	openvpnTarget := flag.String("openvpn-target", "127.0.0.1:11940", "raw OpenVPN TCP target")
 	http1Target := flag.String("http1-target", "127.0.0.1:3102", "HTTP/1.1 payload gateway target")
 	h2Target := flag.String("h2-target", "127.0.0.1:9080", "HTTP/2 target")
 	silentTimeout := flag.Duration("silent-timeout", 250*time.Millisecond, "silent TLS client fallback to SSH")
@@ -100,7 +101,7 @@ func main() {
 				target = *h2Target
 			} else {
 				var err error
-				target, reader, err = classifyWithLimits(c, *sshTarget, *http1Target, *silentTimeout, *identifyTimeout)
+				target, reader, err = classifyWithLimits(c, *sshTarget, *http1Target, *silentTimeout, *identifyTimeout, *openvpnTarget)
 				if err != nil {
 					log.Printf("classify TLS stream: %v", err)
 					return
@@ -123,7 +124,7 @@ func classifyWithTimeout(c net.Conn, sshTarget, httpTarget string, idle time.Dur
 	return classifyWithLimits(c, sshTarget, httpTarget, idle, 15*time.Second)
 }
 
-func classifyWithLimits(c net.Conn, sshTarget, httpTarget string, idle, identify time.Duration) (string, *bufio.Reader, error) {
+func classifyWithLimits(c net.Conn, sshTarget, httpTarget string, idle, identify time.Duration, openvpnTarget ...string) (string, *bufio.Reader, error) {
 	reader := bufio.NewReader(c)
 	if err := c.SetReadDeadline(time.Now().Add(idle)); err != nil {
 		return "", reader, err
@@ -147,6 +148,13 @@ func classifyWithLimits(c net.Conn, sshTarget, httpTarget string, idle, identify
 	}
 	if strings.HasPrefix(string(prefix), "SSH-") {
 		return sshTarget, reader, nil
+	}
+	// OpenVPN TCP starts with a two-byte packet length and a client hard reset.
+	// Recognize only V2/V3 client reset opcodes, including their key-id bits.
+	length := int(prefix[0])<<8 | int(prefix[1])
+	opcode := prefix[2] >> 3
+	if len(openvpnTarget) == 1 && length >= 10 && length <= 4096 && prefix[2]&7 == 0 && (opcode == 7 || opcode == 10) {
+		return openvpnTarget[0], reader, nil
 	}
 	return httpTarget, reader, nil
 }
