@@ -133,7 +133,7 @@ show_ports() {
     socksip_display='1195-1706,1708-3999 UDP'
   fi
   port_row 'UDPCustom:' '50001-65535 UDP' 'SocksIP:' "$socksip_display"
-  port_row 'OpenVPN:' '1194 TCP/UDP' 'OVPN SSL:' '8433'
+  port_row 'OpenVPN:' '1194 TCP/UDP' 'OVPN SSL:' '443, 8433'
   local fastdns_port='' udpx_port='' fastdns_display='Not installed' udpx_display='Not installed'
   if [[ -s "$state_dir/fastdns.json" ]]; then
     fastdns_port="$(jq -r '.port // empty' "$state_dir/fastdns.json")"

@@ -207,6 +207,8 @@ def create(label,days):
     record.update(id=name,label=label,status='active')
     data['certificates'].append(record);save(REGISTRY,data)
     print('Certificate identity: '+name+'; expires '+record['notAfter'])
+    print('UDP/TCP: 1194 | SSL Direct/Payload: 443, 8433')
+    print('BShield WS: 80, 8080, 8880, 443 TLS path /openvpn')
     return name
 
 
