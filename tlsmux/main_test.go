@@ -10,15 +10,17 @@ import (
 func TestOpenVPNResetPreservesBytes(t *testing.T) {
 	for _, opcode := range []byte{7, 10} {
 		server, client := net.Pipe()
+		defer server.Close()
+		defer client.Close()
 		packet := make([]byte, 16)
 		packet[1], packet[2] = 14, opcode<<3
-		go func() { _, _ = client.Write(packet); client.Close() }()
+		go func() { _, _ = client.Write(packet) }()
 		target, reader, err := classifyWithLimits(server, "ssh", "http", time.Second, time.Second, "ovpn")
 		if err != nil || target != "ovpn" {
 			t.Fatalf("target=%q error=%v", target, err)
 		}
-		data, err := io.ReadAll(reader)
-		server.Close()
+		data := make([]byte, len(packet))
+		_, err = io.ReadFull(reader, data)
 		if err != nil || string(data) != string(packet) {
 			t.Fatalf("packet changed: %x %v", data, err)
 		}
@@ -31,12 +33,13 @@ func TestClassifyPreservesStream(t *testing.T) {
 			server, client := net.Pipe()
 			defer server.Close()
 			defer client.Close()
-			go func() { _, _ = io.WriteString(client, tc.data); _ = client.Close() }()
+			go func() { _, _ = io.WriteString(client, tc.data) }()
 			target, reader, err := classify(server, "ssh", "http")
 			if err != nil || target != tc.target {
 				t.Fatalf("target=%q err=%v", target, err)
 			}
-			data, err := io.ReadAll(reader)
+			data := make([]byte, len(tc.data))
+			_, err = io.ReadFull(reader, data)
 			if err != nil || string(data) != tc.data {
 				t.Fatalf("stream=%q err=%v", data, err)
 			}
@@ -61,7 +64,8 @@ func TestClassificationWaitsForClientBytes(t *testing.T) {
 					done <- io.ErrUnexpectedEOF
 					return
 				}
-				data, err := io.ReadAll(reader)
+				data := make([]byte, len(tc.prefix)+len(tc.rest))
+				_, err = io.ReadFull(reader, data)
 				if err == nil && string(data) != tc.prefix+tc.rest {
 					err = io.ErrUnexpectedEOF
 				}
@@ -75,7 +79,7 @@ func TestClassificationWaitsForClientBytes(t *testing.T) {
 				t.Fatalf("classified before client identification: %v", err)
 			case <-time.After(30 * time.Millisecond):
 			}
-			go func() { _, _ = io.WriteString(client, tc.rest); _ = client.Close() }()
+			go func() { _, _ = io.WriteString(client, tc.rest) }()
 			select {
 			case err := <-done:
 				if err != nil {

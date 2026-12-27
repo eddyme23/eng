@@ -51,6 +51,8 @@ func proxy(client net.Conn, reader io.Reader, target string, connectTimeout time
 	copies.Wait()
 }
 
+const openVPNALPN = "frimps-openvpn/1"
+
 func main() {
 	listen := flag.String("listen", "127.0.0.1:9443", "TLS listener")
 	certPath := flag.String("cert", "/etc/certificates/main.crt", "certificate file")
@@ -72,7 +74,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	listener, err := tls.Listen("tcp", *listen, &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12, NextProtos: []string{"h2", "http/1.1"}})
+	listener, err := tls.Listen("tcp", *listen, &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12, NextProtos: []string{openVPNALPN, "h2", "http/1.1"}})
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -97,9 +99,12 @@ func main() {
 			_ = c.SetDeadline(time.Time{})
 			reader := bufio.NewReader(c)
 			target := *http1Target
-			if tlsConn.ConnectionState().NegotiatedProtocol == "h2" {
+			switch tlsConn.ConnectionState().NegotiatedProtocol {
+			case "h2":
 				target = *h2Target
-			} else {
+			case openVPNALPN:
+				target = *openvpnTarget
+			default:
 				var err error
 				target, reader, err = classifyWithLimits(c, *sshTarget, *http1Target, *silentTimeout, *identifyTimeout, *openvpnTarget)
 				if err != nil {
