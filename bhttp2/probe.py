@@ -6,6 +6,7 @@ import json
 import secrets
 import socket
 import struct
+import time
 
 
 def mask(data, sid, mode, seq, reply=False):
@@ -53,7 +54,22 @@ def check_capability(address, required_lanes=6):
     return {'version':2,'features':flags,'maxLanes':maximum}
 
 
+class SSHBannerUnavailable(ValueError):
+    """The transport worked but its SSH backend did not provide a banner."""
+
+
 def check_persistence(address):
+    try:
+        return check_persistence_once(address)
+    except SSHBannerUnavailable:
+        # OpenSSH can temporarily penalize loopback connections after
+        # pre-authentication probes during installation. A fresh session
+        # after the default penalty interval avoids a spurious rollback.
+        time.sleep(16)
+        return check_persistence_once(address)
+
+
+def check_persistence_once(address):
     sid=secrets.token_bytes(16);lane=0x1ffff
     with socket.create_connection(address,timeout=8) as conn:
         send(conn,sid,5,lane,b'BLN2\x02'+struct.pack('!BHI',2,0,lane))
@@ -71,7 +87,7 @@ def check_persistence(address):
             send(conn,sid,4,sequence+7)
             if response(conn)!=(0,b''):raise ValueError('BHP2 ACK rejected')
         if not banner.startswith(b'SSH-'):
-            raise ValueError('BHP2 persistence worked but raw SSH banner was not established')
+            raise SSHBannerUnavailable('BHP2 persistence worked but raw SSH banner was not established')
     with socket.create_connection(address,timeout=5) as conn:
         send(conn,sid,5,lane,b'BLN2\x02'+struct.pack('!BHI',2,1,lane))
         status,body=response(conn);hello=mask(body,sid,5,lane,True)

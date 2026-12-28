@@ -1,7 +1,7 @@
 # MasterDNS + existing SSH accounts
 
 MasterDNS is a separate DNS transport, not DNSTT compatibility mode. TG/TG Gen
-use family `masterdns`, Mode17/runtime94. DNSTT, VayDNS UDP/DoT and Slipstream
+use family `masterdns`, Mode17/runtime94. DNSTT, VayDNS UDP/DoT/DoH and Slipstream
 keep their existing services, keys, domains, MTU and SSH22 backend.
 
 The source pin is MasterDnsVPN `7198b45b86c7def2e226e41bcca3eca8ca2ea502` (MIT).
@@ -13,7 +13,7 @@ No upstream installer is invoked. See `masterdns-build.sh` to rebuild.
 
 Fresh installation asks whether to enable Slipstream, MasterDNS and ICMP + SSH.
 Slipstream defaults to yes; MasterDNS and ICMP default to no. DNSTT/VayDNS
-UDP/DoT stay in the core setup. Selecting MasterDNS while skipping Slipstream
+UDP/DoT/DoH stay in the core setup. Selecting MasterDNS while skipping Slipstream
 asks for explicit agreement to enable its shared-dispatcher dependency; declining
 skips MasterDNS too. Only enabled DNS transports ask for domain details; ICMP
 automatically uses the detected VPS IPv4, or its existing saved address.
@@ -80,7 +80,7 @@ account password or certificate. Account expiry/revocation remains SSH policy.
 
 `MasterDnsResolvers` contains 1–16 explicit IPv4 UDP DNS endpoints, newline
 separated. The template uses 8.8.8.8:53 and 1.1.1.1:53. A direct test can use the
-VPS IPv4:53; recursive use requires the NS delegation. No DoH is restored.
+VPS IPv4:53; recursive use requires the NS delegation. VayDNS resolver transports share the authoritative listener.
 
 ## Resource and security boundaries
 

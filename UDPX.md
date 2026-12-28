@@ -7,7 +7,7 @@ are upgraded by `bash ./udpx-1707.sh activate`. The server identity, OpenVPN
 UDP1194 backend, PKI and accounts are preserved. Existing profiles must use1707.
 
 UDP1707 is reserved from the SocksIP range. Remaining SocksIP ports are
-1195-1706 and1708-3999. DNSTT/VayDNS UDP/DoT, Slipstream, MasterDNS, ICMP,
+1195-1706 and1708-3999. DNSTT/VayDNS UDP/DoT/DoH, Slipstream, MasterDNS, ICMP,
 SSH and other transport ranges are unchanged. Allow UDP1707 in provider/host
 INPUT firewall policy; this manager does not change those filters.
 

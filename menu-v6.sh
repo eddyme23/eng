@@ -147,12 +147,6 @@ show_ports() {
     port_row 'FAST DNS:' "$fastdns_display" 'UDPx:' "$udpx_display"
   fi
   port_row 'OVPN WS:' '80,8080,8880,443 TLS' 'WireGuard:' '4000 UDP'
-  if [[ -s "$state_dir/xray-settings.json" ]]; then
-    local shadowsocks_port
-    port_row 'Xray TLS:' '443 TCP' 'REALITY:' '443 TCP'
-    shadowsocks_port="$(jq -r '.shadowsocks.port // empty' "$state_dir/xray-settings.json")"
-    if [[ $shadowsocks_port =~ ^[0-9]+$ ]]; then port_row 'gRPC TLS:' '443 TCP' 'SS2022:' "$shadowsocks_port TCP"; fi
-  fi
   local bhttp_label='BHTTP:'
   [[ ! -s "$state_dir/bhttp2-state.json" ]] || bhttp_label='BHTTP v1/v2:'
   local hcr_display hcr_ntls='Not installed' hcr_tls='Not installed'
@@ -358,10 +352,10 @@ service_state_menu() {
 protocol_logs_menu() {
   while true; do
     clear; menu_title 'PROTOCOL LOGS (LAST 100 LINES)'
-    item 1 'SSH bridge'; item 2 'OpenVPN transports'; item 3 'Hysteria 1'; item 4 'Hysteria 2'; item 5 'WireGuard'; item 6 'ZiVPN'; item 7 'SlowDNS'; item 8 'UDP Custom / BadVPN'; item 9 'SocksIP UDP'; item 10 'HCR NTLS / TLS'; item 11 'BHTTP'; item 12 'Xray'; item 13 'FAST DNS'; item 14 'UDPx'; item 15 'MasterDNS'; item 16 'ICMP + SSH'; back_item
+    item 1 'SSH bridge'; item 2 'OpenVPN transports'; item 3 'Hysteria 1'; item 4 'Hysteria 2'; item 5 'WireGuard'; item 6 'ZiVPN'; item 7 'SlowDNS'; item 8 'UDP Custom / BadVPN'; item 9 'SocksIP UDP'; item 10 'HCR NTLS / TLS'; item 11 'BHTTP'; item 13 'FAST DNS'; item 14 'UDPx'; item 15 'MasterDNS'; item 16 'ICMP + SSH'; back_item
     read_menu_option x '  ► Option: ' || return
     case "$x" in
-      1) bash "$script_dir/maintenance-v6.sh" logs ssh; pause;; 2) bash "$script_dir/maintenance-v6.sh" logs openvpn; pause;; 3) bash "$script_dir/maintenance-v6.sh" logs hysteria1; pause;; 4) bash "$script_dir/maintenance-v6.sh" logs hysteria2; pause;; 5) bash "$script_dir/maintenance-v6.sh" logs wireguard; pause;; 6) bash "$script_dir/maintenance-v6.sh" logs zivpn; pause;; 7) bash "$script_dir/maintenance-v6.sh" logs slowdns; pause;; 8) bash "$script_dir/maintenance-v6.sh" logs udpcustom; pause;; 9) bash "$script_dir/maintenance-v6.sh" logs socksip; pause;; 10) bash "$script_dir/maintenance-v6.sh" logs hcr; pause;; 11) bash "$script_dir/maintenance-v6.sh" logs bhttp; pause;; 12) bash "$script_dir/maintenance-v6.sh" logs xray; pause;; 13) bash "$script_dir/maintenance-v6.sh" logs fastdns; pause;; 14) bash "$script_dir/maintenance-v6.sh" logs udpx; pause;; 15) bash "$script_dir/maintenance-v6.sh" logs masterdns; pause;; 16) bash "$script_dir/maintenance-v6.sh" logs icmp; pause;; 0) return;; *) printf '%bInvalid option.%b\n' "$RED" "$NC"; sleep 1;;
+      1) bash "$script_dir/maintenance-v6.sh" logs ssh; pause;; 2) bash "$script_dir/maintenance-v6.sh" logs openvpn; pause;; 3) bash "$script_dir/maintenance-v6.sh" logs hysteria1; pause;; 4) bash "$script_dir/maintenance-v6.sh" logs hysteria2; pause;; 5) bash "$script_dir/maintenance-v6.sh" logs wireguard; pause;; 6) bash "$script_dir/maintenance-v6.sh" logs zivpn; pause;; 7) bash "$script_dir/maintenance-v6.sh" logs slowdns; pause;; 8) bash "$script_dir/maintenance-v6.sh" logs udpcustom; pause;; 9) bash "$script_dir/maintenance-v6.sh" logs socksip; pause;; 10) bash "$script_dir/maintenance-v6.sh" logs hcr; pause;; 11) bash "$script_dir/maintenance-v6.sh" logs bhttp; pause;; 13) bash "$script_dir/maintenance-v6.sh" logs fastdns; pause;; 14) bash "$script_dir/maintenance-v6.sh" logs udpx; pause;; 15) bash "$script_dir/maintenance-v6.sh" logs masterdns; pause;; 16) bash "$script_dir/maintenance-v6.sh" logs icmp; pause;; 0) return;; *) printf '%bInvalid option.%b\n' "$RED" "$NC"; sleep 1;;
     esac
   done
 }
@@ -488,7 +482,6 @@ while true; do
   item 4 'WireGuard Account Management (UDP)'
   item 5 'OpenVPN Account Management (OpenVPN3)'
   item 6 'ZiVPN Account Management (UDP)'
-  item 7 'Xray Account Management (VLESS / VMess / Trojan / Shadowsocks)'
   item 8 'Monitor Active Connections'
   item 9 'Service Controls (start / stop / restart)'
   item 10 'Create Frimps Backup'
@@ -506,7 +499,6 @@ while true; do
     4) wireguard_menu ;;
     5) openvpn_menu ;;
     6) zivpn_menu ;;
-    7) bash "$script_dir/xray-menu.sh" ;;
     8) bash "$script_dir/maintenance-v6.sh" monitor; pause ;;
     9) maintenance_menu ;;
     10) bash "$script_dir/maintenance-v6.sh" backup; pause ;;

@@ -13,16 +13,14 @@ SOCKET = '/run/frimps-panel/control.sock'
 STATE = Path('/etc/frimps-v6')
 LIMIT = 65536
 PROTOCOLS = ('ssh', 'certificate', 'udp-custom', 'hysteria1', 'hysteria2',
-             'zivpn', 'openvpn', 'wireguard', 'vless', 'vmess', 'trojan',
-             'shadowsocks', 'combined')
-XRAY = PROTOCOLS[-5:]
+             'zivpn', 'openvpn', 'wireguard')
 SERVICES = ('ssh', 'nginx', 'haproxy', 'frimps-v6-ssh-backend',
             'frimps-v6-sshws', 'frimps-v6-payloadgate', 'frimps-v6-tlsmux',
             'frimps-slowdns', 'frimps-udp-custom', 'frimps-socksip',
             'frimps-socksip-network', 'frimps-hcr', 'frimps-hcr-tls',
             'frimps-bhttp', 'hysteria1-server', 'hysteria2-server',
             'zivpn', 'wg-quick@wg0', 'frimps-openvpn-udp',
-            'frimps-openvpn-tcp', 'frimps-xray')
+            'frimps-openvpn-tcp')
 
 
 def run(argv, stdin=''):
@@ -67,11 +65,6 @@ def dispatch(req):
     password = req.get('password', '')
     if not isinstance(password, str) or len(password) > 128 or any(ord(c) < 32 or ord(c) == 127 for c in password):
         raise ValueError('Invalid password')
-    if protocol in XRAY:
-        if action == 'share':
-            raise ValueError('Shared authorization applies to SSH certificates')
-        return script('xray-accounts.sh', 'links' if action == 'export' else action,
-                      protocol, name, days)
     if protocol == 'certificate':
         if action in ('create', 'renew'):
             return script('certificate-accounts.sh', action, name, days)

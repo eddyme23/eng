@@ -9,6 +9,18 @@ m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
 LINE='ExecStart=/opt/frimps-bhttp/bhttp-server --listen 0.0.0.0:90,0.0.0.0:8180,0.0.0.0:8081 --target 127.0.0.1:22 --session-timeout 180s\n'
 
 class ManagementTests(unittest.TestCase):
+ def test_persistence_retries_only_temporary_missing_ssh_banner(self):
+  probe=m.module(ROOT/'bhttp2/probe.py')
+  address=('127.0.0.1',19092)
+  with patch.object(probe,'check_persistence_once',side_effect=[probe.SSHBannerUnavailable('missing banner'), {'rawSSHBanner':True}]) as check,patch.object(probe.time,'sleep') as delay:
+   self.assertEqual(probe.check_persistence(address),{'rawSSHBanner':True})
+   self.assertEqual(check.call_count,2)
+   delay.assert_called_once_with(16)
+  with patch.object(probe,'check_persistence_once',side_effect=ValueError('invalid lane')) as check,patch.object(probe.time,'sleep') as delay:
+   with self.assertRaisesRegex(ValueError,'invalid lane'):probe.check_persistence(address)
+   self.assertEqual(check.call_count,1)
+   delay.assert_not_called()
+
  def test_ss_wildcard_normalization_keeps_strict_pid_and_private_address_checks(self):
   for address,expected in [('0.0.0.0:90',True),('*:90',True),('127.0.0.1:90',False),('1.2.3.4:90',False)]:
    responses=[subprocess.CompletedProcess([],0,'553\n',''),subprocess.CompletedProcess([],0,'LISTEN 0 4096 '+address+' *:* users:(("bhttp-server",pid=553,fd=3))\n','')]

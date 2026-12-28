@@ -29,7 +29,6 @@ done
 
 if [[ "$mode" == '--live' ]]; then
   if [[ -s /etc/frimps-v6/dns-dispatch-state.json ]]; then check_cmd bash "$script_dir/dns-dispatch.sh" audit; fi
-  if [[ -s "$state_dir/xray-settings.json" ]]; then check_cmd bash "$script_dir/xray-audit.sh"; fi
   domain="$(jq -r '.primaryDomain' "$state_dir/routes.json")"
   [[ ! -r "$state_dir/runtime.env" ]] || source "$state_dir/runtime.env"
   cert_file="${V6_CERT_FILE:-${V6_STORED_CERT_FILE:-/etc/certificates/main.crt}}"

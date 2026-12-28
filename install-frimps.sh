@@ -34,8 +34,8 @@ ask() {
 # shellcheck disable=SC1091
 source /etc/os-release
 case "${ID:-}:${VERSION_ID:-}" in
-  debian:12|debian:13|ubuntu:22.04|ubuntu:24.04|ubuntu:25.04|ubuntu:25.10) ;;
-  *) die 'supported installer targets are Debian 12/13 and Ubuntu 22.04/24.04/25.04/25.10' ;;
+  debian:12|debian:13|ubuntu:22.04|ubuntu:24.04|ubuntu:25.04|ubuntu:25.10|ubuntu:26.04) ;;
+  *) die 'supported installer targets are Debian 12/13 and Ubuntu 22.04/24.04/25.04/25.10/26.04' ;;
 esac
 
 # The one-line raw GitHub invocation runs a copy without the companion files.
@@ -80,7 +80,7 @@ fi
 slowdns_ns="$(ask 'SlowDNS nameserver' "ns-$domain")"
 valid_host "$slowdns_ns" || die 'SlowDNS nameserver is invalid'
 # Optional DNS/ICMP transports use the same tested explicit managers as live VPS
-# setup. DNSTT (and its VayDNS UDP/DoT compatibility) is always installed.
+# setup. DNSTT (and its VayDNS UDP/DoT/DoH compatibility) is always installed.
 source "$script_dir/fresh-transport-options.sh"
 fresh_transport_choices
 slipstream_ns=''
@@ -284,9 +284,6 @@ note 'Enabling BHTTP v1/v2 shared ports and selected optional transports'
 bash "$script_dir/offer-bhttp2.sh"
 fresh_transport_apply
 
-note 'Installing Xray VLESS, VMess and Trojan transports'
-bash "$script_dir/xray-install.sh"
-
 note 'Enabling every installed Frimps service for this boot and future boots'
 bash "$script_dir/refresh-menu-v6.sh"
 if [[ $cert_file == /etc/letsencrypt/live/* ]]; then
@@ -312,14 +309,13 @@ if [[ ${V6_INSTALL_HCR:-1} == 1 ]]; then required_units+=' frimps-hcr'; fi
 if [[ ${V6_INSTALL_HCR_TLS:-1} == 1 ]]; then required_units+=' frimps-hcr-tls'; fi
 failed_units=()
 required_units+=' frimps-firewall-migration'
-required_units+=' frimps-xray frimps-xray-cleanup.timer'
 for unit in $required_units; do
   if ! systemctl is-active --quiet "$unit" || ! systemctl is-enabled --quiet "$unit"; then failed_units+=("$unit"); fi
 done
 [[ ${#failed_units[@]} -eq 0 ]] || die "services failed to start: ${failed_units[*]}"
 
 printf '\nFrimps installation completed. Menu: frimps-v6-menu\n'
-printf 'Primary domain: %s\nSlowDNS NS: %s (DNSTT / VayDNS UDP and DoT)\n' "$domain" "$slowdns_ns"
+printf 'Primary domain: %s\nSlowDNS NS: %s (DNSTT / VayDNS UDP, DoT and DoH)\n' "$domain" "$slowdns_ns"
 [[ $install_slipstream != 1 ]] || printf 'Slipstream NS: %s\n' "$slipstream_ns"
 [[ $install_masterdns != 1 ]] || printf 'MasterDNS NS: %s\n' "$masterdns_ns"
 [[ $install_icmp != 1 ]] || printf 'ICMP + SSH: %s\n' "$icmp_ip"

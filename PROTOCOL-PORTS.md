@@ -17,13 +17,8 @@ TCP and UDP ports are separate namespaces. Configurable state is authoritative.
 | UDPx | UDP1707 only | Relay -> existing OpenVPN UDP1194; same key/accounts |
 | JTHCP / BHTTPv1 / BHTTPv2 | TCP90,8180,8081 default; `bhttp.env` | Shared frontend -> private19091(v1),19092(v2) |
 | HCR | TCP8881 plain /8444 TLS default; per-HCR env | Separate listeners; not DNS transports |
-| VLESS / VMess WS, HTTPUpgrade; VLESS XHTTP | TCP443 TLS | Xray private13101-13106 |
-| VLESS / VMess / Trojan gRPC TLS | TCP443 HTTP/2 | Xray private13108-13110 |
-| VLESS REALITY | TCP443 | HAProxy -> private13107 |
-| Trojan WS | TCP443 TLS | Xray private13106 |
-| Shadowsocks2022 | TCP8388 default; configured state | Listener emitted only with active SS accounts |
 | DNSTT / VayDNS UDP | UDP53 | Direct DNSTT or dispatcher -> loopback15353 ->SSH22 |
-| VayDNS DoT | VPS UDP53; recursive resolver TCP853 | Same DNSTT domain/key; no VPS DoT listener |
+| VayDNS DoT / DoH | VPS UDP53; recursive resolver TCP853 / HTTPS443 | Same DNSTT domain/key; no additional VPS resolver listener |
 | Slipstream | UDP53, separate delegated zone | Dispatcher -> loopback5300 ->SSH22 |
 | MasterDNS | UDP53, separate delegated zone | Dispatcher -> loopback15354 ->SSH22 |
 | ICMP + SSH | IPv4 ICMP Echo; no TCP/UDP port | Owned raw ICMP service ->SSH22 |

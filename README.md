@@ -22,12 +22,6 @@ bash ./install-frimps.sh
 | OpenSSH / Dropbear | TCP22 / TCP143 |
 | SSH WebSocket | 80, 8080, 8880, 2082, 2086 |
 | SSH SSL and SSH WebSocket TLS | 443 |
-| Xray VLESS / VMess WS and HTTPUpgrade | 443 TLS |
-| Xray VLESS XHTTP | 443 TLS |
-| Xray Trojan WebSocket | 443 TLS |
-| Xray VLESS REALITY + Vision | 443 TCP |
-| Xray VLESS / VMess / Trojan gRPC | 443 TLS, HTTP/2 |
-| Shadowsocks 2022 | 8388 TCP |
 | OpenVPN Websocket | 80, 8080, 8880; path `/openvpn` |
 | OpenVPN TLS | 443, 8433 TCP WebSocket TLS use path `/openvpn` |
 | OpenVPN | TCP/UDP 1194 |
@@ -36,7 +30,7 @@ bash ./install-frimps.sh
 | JTHCP / BHTTP v1 / BHTTP v2 | 90, 8081, 8180 |
 | HCR | 8881 NTLS / 8444 TLS |
 | DNSTT | UDP 53 |
-| VayDNS | UDP 53, DoT 853, use DNSTT account and key |
+| VayDNS | VPS UDP53; recursive DoT TCP853 / DoH HTTPS443; use DNSTT account and key |
 | Slipstream | UDP 53, Use different NS |
 | MasterDNS | UDP 53, Use different NS |
 | Hysteria 2 | UDP 443 |

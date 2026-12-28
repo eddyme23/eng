@@ -52,14 +52,6 @@ class BridgeTests(unittest.TestCase):
                 bridge.dispatch(dict(protocol=protocol, action='create', name='alice', days=45, password='pass;$(id)'))
                 script.assert_called_once_with('ssh-accounts.sh', 'create', 'alice', 45, stdin='pass;$(id)\n')
 
-    def test_all_xray_protocols_use_same_manager(self):
-        for protocol in bridge.XRAY:
-            for action in ('create', 'renew', 'delete', 'list', 'export'):
-                with patch.object(bridge, 'script', return_value='ok') as script:
-                    bridge.dispatch(dict(protocol=protocol, action=action, name='alice', days=45))
-                    script.assert_called_once_with('xray-accounts.sh', 'links' if action == 'export' else action,
-                                                   protocol, 'alice', 45)
-
     def test_certificate_separate_from_password_manager(self):
         for action in ('create', 'renew'):
             with patch.object(bridge, 'script') as script:

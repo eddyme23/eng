@@ -5,7 +5,7 @@ An ENG frontend owns the already configured public TCP ports (normally 90,
 8180 and 8081), routes v1 to its unchanged native backend on private loopback
 19091, and routes the tested BHP2 protocol to a private Python backend on 19092.
 These private ports are not public client endpoints. It never binds port80/443
-or edits UDP, SlowDNS, Slipstream, Xray or SSH authentication settings.
+or edits UDP, SlowDNS, Slipstream or SSH authentication settings.
 
 The first raw BHP2 capability/BLN2 hello selects v2. All other traffic, including
 BHP1 calibration and legacy HTTP preambles, is relayed to v1 with every byte

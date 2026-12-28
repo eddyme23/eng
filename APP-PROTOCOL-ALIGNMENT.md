@@ -11,7 +11,7 @@ it does not establish that every protocol works on every deployed VPS/carrier.
 | SSH TLS / WS TLS | 443 | Existing TLS/payload gateway; server name and selected SSH host policy |
 | CloudFront / GCP tweaks | Reach configured gateway through external frontend | Client routing/template choices, not additional ENG daemons; external frontend configuration still required |
 | SlowDNS/DNSTT | Authoritative UDP53 -> local OpenSSH22 | NameServer/PublicKey and SSH account; DNSHost chooses carrier resolver |
-| VayDNS-compatible DNS client | Same DNSTT domain/key and authoritative UDP53 | Client UDP/DoT; no independent VayDNS server or DoH endpoint required |
+| VayDNS-compatible DNS client | Same DNSTT domain/key and authoritative UDP53 | Client UDP/DoT/DoH; shared DNSTT backend, no additional resolver endpoint on VPS |
 | Slipstream | UDP53 dispatcher with separate delegated domain | SlipstreamProfile domain/serverCertificatePEM/user/password; resolver + recursive/authoritative mode; runtime92 |
 | Hysteria1 | Public UDP20000-50000 ->36712 | UDPDetails server#obfs#auth; hy1 engine, password authentication |
 | ZiVPN | Public UDP6000-19999 ->5667 | Same broad UDP family with explicit UdpEngine=zivpn; distinct password/backend |
@@ -21,10 +21,6 @@ it does not establish that every protocol works on every deployed VPS/carrier.
 | BHTTP | 90/8180/8081 | BhttpHost/BhttpPort/BhttpUsername/BhttpPassword; BhttpVersion1 or2; v2 requires the shared frontend (enabled by default on fresh install) |
 | HCR | NTLS8881 / TLS8444 | HcrProfile / configured TLS variant; existing OpenSSH account policy |
 | UDP Custom | Public UDP50001-65535 ->36717 | UdpCustomProfile; password or private generated UDP credential from SSH account bundle; not X509 authentication |
-| Xray VLESS/VMess | WS, HTTPUpgrade, VLESS XHTTP and gRPC on TCP443 TLS | URI/profile engine supports matching transports; gRPC authority/serviceName and TLS SNI come from export |
-| Xray Trojan | WS443TLS / gRPC443TLS | Trojan URI/profile; no NTLS Trojan export |
-| VLESS REALITY/Vision | TCP443 | Direct reachable VPS address; exported public key/short ID/serverName; not ordinary Cloudflare proxy |
-| Shadowsocks2022 | TCP8388 | 2022-blake3-aes-128-gcm URI; no Shadowsocks TLS listener added |
 | SocksIP / BadVPN | UDP1195-3999 / helper7300 | Server-side compatibility services; no corresponding dedicated family in these four current Gen catalogs |
 
 ## Mode IDs are app-specific

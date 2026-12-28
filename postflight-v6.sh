@@ -58,9 +58,6 @@ config_check nft list table ip frimps_v6_ovpn
 # A listening UDP socket can still be shadowed by another NAT base chain.
 # Include the routing/key/backend audit before declaring installation healthy.
 config_check bash "$script_dir/slowdns-audit.sh" --local
-if [[ -s ${V6_STATE_DIR:-/etc/frimps-v6}/xray-settings.json ]]; then
-  config_check bash "$script_dir/xray-audit.sh"
-fi
 if [[ -s ${V6_STATE_DIR:-/etc/frimps-v6}/udpx.json ]]; then
   config_check bash "$script_dir/udpx-1707.sh" audit
 fi

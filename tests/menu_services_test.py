@@ -88,7 +88,7 @@ class MenuServicesTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('CALL /fixture/maintenance-v6.sh logs icmp', result.stdout)
 
-    def test_main_menu_xray_is_seven_and_shifted_actions_still_dispatch(self):
+    def test_main_menu_actions_still_dispatch(self):
         source = (ROOT / 'menu-v6.sh').read_text(encoding='utf-8')
         main = source[source.rindex('\nwhile true; do'):]
         harness = ('RED= GREEN= YELLOW= BLUE= CYAN= WHITE= BOLD= NC=\n' + self.menu_functions()
@@ -96,8 +96,7 @@ class MenuServicesTest(unittest.TestCase):
                    + 'maintenance_menu() { echo SERVICE_CONTROLS; }; utilities_menu() { echo UTILITIES; }; '
                    + 'settings_menu() { echo SETTINGS; }; optional_protocols_menu() { echo OPTIONAL_PROTOCOLS; }; reboot() { echo REBOOT; }; '
                    + 'bash() { printf "CALL %s\\n" "$*"; };\n' + main)
-        for data, expected in [('07\n00\n', 'CALL /fixture/xray-menu.sh'),
-                               ('08\n00\n', 'CALL /fixture/maintenance-v6.sh monitor'),
+        for data, expected in [('08\n00\n', 'CALL /fixture/maintenance-v6.sh monitor'),
                                ('09\n00\n', 'SERVICE_CONTROLS'),
                                ('10\n00\n', 'CALL /fixture/maintenance-v6.sh backup'),
                                ('11\n00\n', 'UTILITIES'), ('12\n00\n', 'SETTINGS'),
@@ -106,7 +105,7 @@ class MenuServicesTest(unittest.TestCase):
                 result = self.run_shell(harness, data)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertIn(expected, result.stdout)
-                self.assertIn('[07] Xray Account Management', result.stdout)
+                self.assertNotIn('[07]', result.stdout)
 
     def test_start_stop_status_numbered_services_dispatch(self):
         groups=['hysteria1','slipstream','zivpn','udpcustom','bhttp1','bhttp2','bhttp','fastdns','udpx','masterdns','icmp']

@@ -6,10 +6,9 @@ class Contract(unittest.TestCase):
   value=m.contract('NS.Example.com.','ab'*32)
   self.assertTrue(value['dnsttCompatRequired']);self.assertEqual(value['recordType'],'TXT')
   self.assertEqual(value['idleTimeoutSeconds'],120);self.assertEqual(value['keepaliveSeconds'],10)
-  self.assertEqual(value['sshBackend'],'127.0.0.1:22');self.assertEqual(set(value['DNSHostExamples']),{'udp','dot'})
+  self.assertEqual(value['sshBackend'],'127.0.0.1:22');self.assertEqual(set(value['DNSHostExamples']),{'udp','dot','doh'})
   self.assertFalse(value['repositoryReference']['nativeDefaultWireCompatible'])
-  self.assertNotIn('doh',value['DNSHostExamples'])
-  self.assertFalse(any('https://' in v for v in value['DNSHostExamples'].values()))
+  self.assertEqual(value['DNSHostExamples']['doh'],'vaydns+https://dns.google/dns-query')
  def test_invalid_identity(self):
   for domain,key in [('bad','ab'*32),('x.example.com','00'*32),('x.example.com','ab'*31),('x.example.com','gg'*32)]:
    with self.assertRaises(ValueError):m.contract(domain,key)

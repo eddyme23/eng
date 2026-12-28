@@ -30,5 +30,4 @@ jobs:
           python3 -m unittest discover -s tests -p 'menu_services_test.py'
           python3 -m unittest discover -s tests -p 'optional_protocols_menu_test.py'
           python3 -m unittest discover -s tests -p 'default_transports_test.py'
-          python3 -m unittest discover -s tests -p 'xray_manager_test.py'
           python3 -m unittest discover -s tests -p 'openvpn_certificate_policy_test.py'

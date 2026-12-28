@@ -26,7 +26,7 @@ class AccountProtocolDetailsTest(unittest.TestCase):
             (state/'dns-dispatch-state.json').write_text(json.dumps({'phase':'active','slipDomain':'slip-ch.example.test','privateKey':'DO NOT PRINT'}))
             for auth in ['password','certificate']:
                 text=self.render(state,auth)
-                for expected in ['BHTTP v1','BHTTP v2','82.40.23.130:90, 8180, 8081','slip-ch.example.test','ns-ch.example.test','a'*64,'vaydns+tls://dns.google:853']:
+                for expected in ['BHTTP v1','BHTTP v2','82.40.23.130:90, 8180, 8081','slip-ch.example.test','ns-ch.example.test','a'*64,'vaydns+tls://dns.google:853','vaydns+https://dns.google/dns-query']:
                     self.assertIn(expected,text)
                 self.assertNotIn('Slipstream Gen:',text)
                 self.assertNotIn('DO NOT PRINT',text)
