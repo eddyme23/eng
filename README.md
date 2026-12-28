@@ -2,6 +2,18 @@
 
 Run as root on Debian 13, which is recommended. Enter a Cloudflare DNS API token to request a Let's Encrypt certificate or leave it blank to generate a self-signed certificate.
 
+## Supported operating systems
+
+| Operating system | Fresh installation |
+|---|---|
+| **Debian 13** | **Recommended** |
+| Debian 12 | Supported |
+| Ubuntu 26.04 LTS | Supported |
+| Ubuntu 24.04 LTS | Supported |
+| Ubuntu 22.04 LTS | Supported |
+| Ubuntu 25.10 | Supported |
+| Ubuntu 25.04 | Supported |
+
 Installation:
 
 ```bash
