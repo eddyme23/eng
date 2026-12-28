@@ -2,9 +2,9 @@
 
 Run as root on Debian 13. Enter a Cloudflare DNS API token to request a Let's Encrypt certificate or leave it blank to generate a self-signed certificate.
 
-## Supported operating systems
+## Supported OS
 
-|**Debian 13** | **Recommended** |
+| **Debian 13** | **Recommended** |
 |---|---|
 | Debian 12 | Supported |
 | Ubuntu 26.04 LTS | Supported |
@@ -13,13 +13,13 @@ Run as root on Debian 13. Enter a Cloudflare DNS API token to request a Let's En
 | Ubuntu 24.04 LTS | Supported |
 | Ubuntu 22.04 LTS | Supported |
 
-Installation:
+## Installation
 
 ```bash
 bash <(curl -fsSL https://raw.githubusercontent.com/eddyme23/eng/main/install-frimps.sh)
 ```
 
-## Supported Protocols and ports
+## Supported Protocols and Ports
 
 | Service | Public Ports / Path |
 |---|---|
