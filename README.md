@@ -1,6 +1,6 @@
 # Multi Script
 
-Run as root on Debian 13, which is recommended. Enter a Cloudflare DNS API token to request a Let's Encrypt certificate or leave it blank to generate a self-signed certificate.
+Run as root on Debian 13. Enter a Cloudflare DNS API token to request a Let's Encrypt certificate or leave it blank to generate a self-signed certificate.
 
 ## Supported operating systems
 
@@ -9,10 +9,10 @@ Run as root on Debian 13, which is recommended. Enter a Cloudflare DNS API token
 | **Debian 13** | **Recommended** |
 | Debian 12 | Supported |
 | Ubuntu 26.04 LTS | Supported |
-| Ubuntu 24.04 LTS | Supported |
-| Ubuntu 22.04 LTS | Supported |
 | Ubuntu 25.10 | Supported |
 | Ubuntu 25.04 | Supported |
+| Ubuntu 24.04 LTS | Supported |
+| Ubuntu 22.04 LTS | Supported |
 
 Installation:
 
@@ -20,29 +20,24 @@ Installation:
 bash <(curl -fsSL https://raw.githubusercontent.com/eddyme23/eng/main/install-frimps.sh)
 ```
 
-For a downloaded archive, extract it and run:
+## Supported Protocols and ports
 
-```bash
-chmod +x *.sh
-bash ./install-frimps.sh
-```
-
-## Protocols and ports
-
-| Service | Public ports / path |
+| Service | Public Ports / Path |
 |---|---|
-| OpenSSH / Dropbear | TCP22 / TCP143 |
-| SSH WebSocket | 80, 8080, 8880, 2082, 2086 |
-| SSH SSL and SSH WebSocket TLS | 443 |
-| OpenVPN Websocket | 80, 8080, 8880; path `/openvpn` |
-| OpenVPN TLS | 443, 8433 TCP WebSocket TLS use path `/openvpn` |
+| OpenSSH / Dropbear | 22 / 143 |
+| SSH SSL Direct | 443 |
+| SSH WebSocket NTTLS | 80, 8080, 8880, 2082, 2086 |
+| SSH WebSocket TLS | 443 |
 | OpenVPN | TCP/UDP 1194 |
-| UDPx | UDP 1707, use OpenVPN profile & account |
-| FastDNS UDP | 5454, use OpenVPN profile & account |
+| OpenVPN SSL Direct | 443, 8433 |
+| OpenVPN Websocket NTLS | 80, 8080, 8880; use path `/openvpn` |
+| OpenVPN Websocket TLS | 443; use path `/openvpn` |
+| UDPx | UDP 1707; use OpenVPN profile & account |
+| FastDNS UDP | 5454; use OpenVPN profile & account |
 | JTHCP / BHTTP v1 / BHTTP v2 | 90, 8081, 8180 |
 | HCR | 8881 NTLS / 8444 TLS |
 | DNSTT | UDP 53 |
-| VayDNS | VPS UDP53; recursive DoT TCP853 / DoH HTTPS443; use DNSTT account and key |
+| VayDNS | UDP53; DoT 853; DoH 443; use DNSTT account and key |
 | Slipstream | UDP 53, Use different NS |
 | MasterDNS | UDP 53, Use different NS |
 | Hysteria 2 | UDP 443 |
