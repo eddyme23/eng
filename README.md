@@ -45,7 +45,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/eddyme23/eng/main/install-fr
 | Hysteria 1 | UDP 20000-50000 |
 | UDP Custom |UDP 50001-65535 |
 | SocksIP | UDP 1195-1706, 1708-3999 |
-| ICMP | ICMP Echo |
+| ICMP | Echo |
 | BadVPN | 7300 |
 
 Menu: `menu`
