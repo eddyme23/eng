@@ -5,6 +5,7 @@ Run as root on Debian 13. Enter a Cloudflare DNS API token to request a Let's En
 ## Supported operating systems
 
 | **Debian 13** | **Recommended** |
+|---|---|
 | Debian 12 | Supported |
 | Ubuntu 26.04 LTS | Supported |
 | Ubuntu 25.10 | Supported |
