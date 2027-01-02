@@ -16,7 +16,7 @@ valid_token() { [[ "$1" =~ ^[A-Za-z0-9._-]{12,128}$ ]]; }
 valid_zivpn_password() { [[ "$1" =~ ^[A-Za-z0-9._-]{1,64}$ ]]; }
 random_token() {
   if command -v openssl >/dev/null 2>&1; then openssl rand -hex 16
-  elif [[ -r /proc/sys/kernel/random/uuid ]]; then tr -d '-\n' </proc/sys/kernel/random/uuid
+  elif [[ -r /proc/sys/kernel/random/uuid ]]; then tr -d -- '-\n' </proc/sys/kernel/random/uuid
   else od -An -N16 -tx1 /dev/urandom | tr -d ' \n'
   fi
 }

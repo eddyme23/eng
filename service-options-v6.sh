@@ -38,9 +38,9 @@ read -r -e -p "Primary domain (must remain $current_domain because the current c
 [[ "$domain" == 0 || "$domain" == 00 ]] && exit 0
 domain="${domain:-$current_domain}"
 valid_hostname "$domain" || die 'invalid domain'
-[[ "$domain" == "$current_domain" ]] || die 'domain migration requires a matching certificate and an explicit install-v6.sh run; no change was made'
+[[ "$domain" == "$current_domain" ]] || die 'use Domain and Nameserver Management to migrate the primary domain; no change was made'
 
-ns="$(ask 'SlowDNS nameserver (metadata until SlowDNS is installed)' "${V6_SLOWDNS_NS:-ns-$domain}")"
+ns="${V6_SLOWDNS_NS:-ns-$domain}"
 valid_hostname "$ns" || die 'invalid SlowDNS nameserver'
 shared_obfs="$(ask 'Shared Hysteria 1 / ZiVPN obfuscation' "${V6_HYSTERIA1_OBFS:-$V6_ZIVPN_OBFS}")"
 valid_token "$shared_obfs" || die 'shared obfuscation must use letters, digits, dot, underscore, or hyphen'
@@ -53,13 +53,19 @@ zivpn_password="${zivpn_password:-${V6_ZIVPN_PASSWORD:-$(random_token)}}"
 valid_token "$zivpn_password" || die 'ZiVPN password must use letters, digits, dot, underscore, or hyphen'
 
 install -d -m 700 "$state_dir"
+umask 077
+temporary="$(mktemp "$state_dir/.service-options.XXXXXX")"
+trap 'rm -f -- "$temporary"' EXIT
 {
+  if [[ -r "$options" ]]; then grep -Ev '^(V6_SLOWDNS_NS|V6_HYSTERIA1_OBFS|V6_HYSTERIA2_OBFS|V6_ZIVPN_OBFS|V6_ZIVPN_PASSWORD)=' "$options" || true; fi
   printf 'V6_SLOWDNS_NS=%q\n' "$ns"
   printf 'V6_HYSTERIA1_OBFS=%q\n' "$shared_obfs"
   printf 'V6_HYSTERIA2_OBFS=%q\n' "$hy2_obfs"
   printf 'V6_ZIVPN_OBFS=%q\n' "$shared_obfs"
   printf 'V6_ZIVPN_PASSWORD=%q\n' "$zivpn_password"
-} > "$options"
+} > "$temporary"
+chmod 600 "$temporary"
+mv "$temporary" "$options"
 chmod 600 "$options"
 
 echo 'Saved link/service options. Re-run the Hysteria installer or renderer to apply changed Hysteria settings.'

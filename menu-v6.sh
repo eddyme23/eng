@@ -278,11 +278,60 @@ hysteria2_menu() {
 }
 
 settings_menu() {
-  clear
-  menu_title 'DOMAIN / OBFUSCATION SETTINGS'
-  echo
-  bash "$script_dir/service-options-v6.sh"
-  pause
+  local choice domain address mode kind
+  local -a args
+  while true; do
+    clear
+    menu_title 'DOMAIN AND NAMESERVER MANAGEMENT'
+    item 1 'Change primary domain'
+    item 2 'Change DNSTT / VayDNS nameserver'
+    item 3 'Change Slipstream nameserver'
+    item 4 'Change MasterDNS nameserver'
+    item 5 'Select primary TLS certificate'
+    item 6 'Audit current domains and certificates'
+    item 7 'Obfuscation and service options'
+    item 0 'Back'
+    read -r -p ' ► Option: ' choice
+    case "$choice" in
+      0|00) return ;;
+      1|01|5|05) kind=primary ;;
+      2|02) kind=slow ;;
+      3|03) kind=slip ;;
+      4|04) kind=master ;;
+      6|06)
+        printf 'Primary: %s\n' "$(primary_domain)"
+        python3 "$script_dir/domain-manage.py" audit || true
+        pause; continue ;;
+      7|07) bash "$script_dir/service-options-v6.sh"; pause; continue ;;
+      *) continue ;;
+    esac
+    if [[ "$choice" == 5 || "$choice" == 05 ]]; then domain="$(primary_domain)";
+    else read -r -p 'New hostname: ' domain; fi
+    read -r -p 'Public VPS IPv4: ' address
+    mode=existing
+    if [[ "$kind" == primary ]]; then
+      read -r -p 'Certificate (existing / cloudflare / self-signed): ' mode
+      mode="${mode:-existing}"
+    fi
+    echo 'Affected services may briefly restart. Existing accounts are preserved.'
+    read -r -p 'Apply migration? [y/N]: ' choice
+    if [[ "$choice" =~ ^[Yy]$ ]]; then
+      args=(apply "--$kind" "$domain" --ip "$address")
+      if [[ "$kind" == primary ]]; then
+        case "$mode" in
+          existing)
+            local certdir="/etc/letsencrypt/live/$domain"
+            [[ -s "$certdir/fullchain.pem" ]] || certdir="$state_dir/self-signed/$domain"
+            args+=(--cert "$certdir/fullchain.pem" --key "$certdir/privkey.pem") ;;
+          cloudflare) args+=(--cloudflare-credentials /etc/letsencrypt/cloudflare.ini) ;;
+          self-signed) args+=(--self-signed) ;;
+          *) echo 'Unknown certificate option'; pause; continue ;;
+        esac
+      fi
+      python3 "$script_dir/domain-manage.py" "${args[@]}" || true
+    fi
+    pause
+  done
 }
 
 zivpn_menu() {

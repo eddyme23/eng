@@ -50,3 +50,5 @@ bash <(curl -fsSL https://raw.githubusercontent.com/eddyme23/eng/main/install-fr
 | BadVPN | 7300 |
 
 Menu: `menu`
+
+Change an installed server hostname, TLS certificate or delegated tunnel nameserver through [Domain and Nameserver Management](DOMAIN-MIGRATION.md).
