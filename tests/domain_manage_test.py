@@ -85,6 +85,59 @@ class MigrationTest(unittest.TestCase):
         with patch.object(m,'dns_check'):
             with self.assertRaises(ValueError):m.build_plan(self.args(slow='slip.old.example.test'))
 
+    def test_delegation_uses_parent_authority_for_all_tunnels(self):
+        for domain in ('ns-es.example.test', 'slip-es.example.test', 'master-es.example.test'):
+            with self.subTest(domain=domain):
+                def dns(*args):
+                    if args[-2:] == ('NS', 'example.test'):
+                        return 'howard.authority.test.'
+                    if '@howard.authority.test' in args:
+                        self.assertIn('+norecurse', args)
+                        self.assertIn(domain, args)
+                        return f'{domain}. 300 IN NS es.example.test.'
+                    if args[-2:] == ('A', 'es.example.test'):
+                        return '145.225.85.199'
+                    self.fail(f'unexpected DNS query: {args}')
+                with patch.object(m, 'run', side_effect=dns):
+                    m.dns_check(domain, '145.225.85.199', True)
+
+    def test_delegation_parent_search_and_unrelated_owner(self):
+        domain = 'ns-es.region.example.test'
+        def dns(*args):
+            if args[-2:] == ('NS', 'region.example.test'):
+                return ''
+            if args[-2:] == ('NS', 'example.test'):
+                return 'first.authority.test.\nsecond.authority.test.'
+            if '@first.authority.test' in args:
+                return 'example.test. 300 IN NS different.example.test.'
+            if '@second.authority.test' in args:
+                return f'{domain}. 300 IN NS es.example.test.'
+            self.fail(f'unexpected DNS query: {args}')
+        with patch.object(m, 'run', side_effect=dns):
+            self.assertEqual(m.delegated_nameservers(domain), ['es.example.test'])
+
+    def test_delegation_rejects_wrong_ip_and_missing_record(self):
+        domain = 'ns-es.example.test'
+        for reply in (f'{domain}. 300 IN NS wrong.example.test.',
+                      'example.test. 300 IN NS parent.example.test.', ''):
+            with self.subTest(reply=reply):
+                def dns(*args):
+                    if args[-2:] == ('NS', 'example.test'):
+                        return 'howard.authority.test.'
+                    if '@howard.authority.test' in args:
+                        return reply
+                    if args[-2:] == ('A', 'wrong.example.test'):
+                        return '192.0.2.10'
+                    self.fail(f'unexpected DNS query: {args}')
+                with patch.object(m, 'run', side_effect=dns):
+                    with self.assertRaisesRegex(ValueError, 'DNS does not resolve/delegate'):
+                        m.dns_check(domain, '145.225.85.199', True)
+
+    def test_primary_dns_check_remains_direct_a_lookup(self):
+        with patch.object(m, 'run', return_value='145.225.85.199') as dns:
+            m.dns_check('es.example.test', '145.225.85.199')
+            dns.assert_called_once_with('dig', '+short', 'A', 'es.example.test')
+
     def test_failed_audit_restores(self):
         with patch.object(m,'dns_check'),patch.object(m,'restart'),patch.object(m,'audit',side_effect=[RuntimeError('fixture fault'),None]):
             changes,units=m.build_plan(self.args(slow='ns.new.example.test'))

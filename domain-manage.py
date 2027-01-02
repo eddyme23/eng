@@ -129,8 +129,37 @@ def prepare_certificate(args, host):
     return cert, key
 
 
+def delegated_nameservers(domain):
+    # A recursive resolver follows the delegation to the tunnel listener. That
+    # listener may handle TXT tunnel queries without answering apex NS queries.
+    # Discover the closest enclosing parent zone and ask its authority directly.
+    parent = domain.partition('.')[2]
+    while parent:
+        authorities = run('dig', '+time=2', '+tries=1', '+short', 'NS', parent).splitlines()
+        if authorities:
+            names = set()
+            for authority in authorities:
+                try:
+                    authority = hostname(authority)
+                    reply = run('dig', '+time=2', '+tries=1', '@'+authority, domain, 'NS',
+                                '+norecurse', '+noall', '+answer', '+authority')
+                except (ValueError, subprocess.CalledProcessError):
+                    continue
+                for line in reply.splitlines():
+                    fields = line.split()
+                    if (len(fields) == 5 and fields[0].rstrip('.').lower() == domain
+                            and fields[2:4] == ['IN', 'NS']):
+                        try:
+                            names.add(hostname(fields[4]))
+                        except ValueError:
+                            continue
+            return sorted(names)
+        parent = parent.partition('.')[2]
+    return []
+
+
 def dns_check(domain, address, delegated=False):
-    names = run('dig', '+short', 'NS', domain).splitlines() if delegated else [domain]
+    names = delegated_nameservers(domain) if delegated else [domain]
     if not names or not any(address in run('dig', '+short', 'A', n).splitlines() for n in names):
         raise ValueError('DNS does not resolve/delegate to the supplied VPS IPv4: '+domain)
 
