@@ -81,6 +81,29 @@ def certificate(cert, key, host):
         raise ValueError('Certificate and private key do not match')
 
 
+def tls_trust_file(cert):
+    leaf = str(path(cert))
+    subject = run('openssl', 'x509', '-in', leaf, '-noout', '-subject', '-nameopt', 'RFC2253')
+    issuer = run('openssl', 'x509', '-in', leaf, '-noout', '-issuer', '-nameopt', 'RFC2253')
+    if subject.partition('=')[2] == issuer.partition('=')[2]:
+        # Only trust a locally selected self-signed certificate after verifying its own signature.
+        run('openssl', 'verify', '-check_ss_sig', '-CAfile', leaf, leaf)
+        return leaf
+    # An issued fullchain is not a CA trust store. In particular, a cross-signed
+    # intermediate may still require a different root from the system bundle.
+    return str(path('/etc/ssl/certs/ca-certificates.crt'))
+
+
+def verify_tls_listener(cert, host, address='127.0.0.1:443'):
+    trust = tls_trust_file(cert)
+    try:
+        run('timeout', '15', 'openssl', 's_client', '-connect', address, '-servername', host,
+            '-verify_hostname', host, '-verify_return_error', '-CAfile', trust, '-brief')
+    except subprocess.CalledProcessError as error:
+        detail = (error.stderr or '').strip()
+        raise ValueError('TLS verification failed for '+host+': '+detail) from error
+
+
 def prepare_certificate(args, host):
     if args.cert and args.key:
         cert, key = args.cert, args.key
@@ -257,8 +280,7 @@ def audit():
     certificate(runtime['V6_STORED_CERT_FILE'], runtime['V6_STORED_KEY_FILE'], read_json(STATE+'routes.json')['primaryDomain'])
     run('bash',str(SCRIPTS/'protocol-health-v6.sh'),'--live')
     host=read_json(STATE+'routes.json')['primaryDomain']
-    run('timeout','15','openssl','s_client','-connect','127.0.0.1:443','-servername',host,
-        '-verify_hostname',host,'-verify_return_error','-CAfile',str(path(runtime['V6_STORED_CERT_FILE'])),'-brief')
+    verify_tls_listener(runtime['V6_STORED_CERT_FILE'], host)
     if not path(STATE+'dns-dispatch-state.json').exists():
         run('python3',str(SCRIPTS/'slowdns-audit-check.py'),'stream','--domain',env(STATE+'service-options.env')['V6_SLOWDNS_NS'])
 

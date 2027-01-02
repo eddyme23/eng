@@ -2,7 +2,10 @@ import argparse
 import importlib.util
 import json
 from pathlib import Path
+import socket
+import subprocess
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 
@@ -87,5 +90,68 @@ class MigrationTest(unittest.TestCase):
             changes,units=m.build_plan(self.args(slow='ns.new.example.test'))
             with self.assertRaises(RuntimeError):m.apply(changes,units)
             self.assertIn('ns.old.example.test',m.path(m.UNITS+'frimps-slowdns.service').read_text())
+
+    def verify_with_tlsmux(self, cert, key, host, old_audit_fails=False):
+        binary = Path('/usr/local/libexec/frimps-v6-tlsmux')
+        if not binary.is_file():
+            self.skipTest('installed ENG TLS multiplexer required')
+        with socket.socket() as sock:
+            sock.bind(('127.0.0.1', 0))
+            port = sock.getsockname()[1]
+        address = f'127.0.0.1:{port}'
+        process = subprocess.Popen([str(binary), '-listen', address, '-cert', str(m.path(cert)),
+                                    '-key', str(m.path(key))], stdout=subprocess.DEVNULL,
+                                   stderr=subprocess.DEVNULL)
+        try:
+            for _ in range(50):
+                if process.poll() is not None:
+                    self.fail('temporary TLS multiplexer exited')
+                try:
+                    with socket.create_connection(('127.0.0.1', port), timeout=0.2):
+                        break
+                except OSError:
+                    time.sleep(0.05)
+            else:
+                self.fail('temporary TLS multiplexer did not become ready')
+            if old_audit_fails:
+                with self.assertRaises(subprocess.CalledProcessError):
+                    m.run('timeout', '15', 'openssl', 's_client', '-connect', address,
+                          '-servername', host, '-verify_hostname', host, '-verify_return_error',
+                          '-CAfile', str(m.path(cert)), '-brief')
+            m.verify_tls_listener(cert, host, address)
+            with self.assertRaisesRegex(ValueError, 'TLS verification failed'):
+                m.verify_tls_listener(cert, 'wrong.example.test', address)
+        finally:
+            process.terminate()
+            process.wait(timeout=5)
+
+    def test_tls_audit_self_signed(self):
+        host = 'self.example.test'
+        cert, key = m.prepare_certificate(self.args(self_signed=True), host)
+        self.assertEqual(m.tls_trust_file(cert), str(m.path(cert)))
+        self.verify_with_tlsmux(cert, key, host)
+
+    def test_tls_audit_issued_certificate_uses_system_root(self):
+        host = 'issued.example.test'
+        root = self.root / 'root.pem'
+        root_key = self.root / 'root.key'
+        m.run('openssl', 'req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1',
+              '-nodes', '-days', '1', '-subj', '/CN=Fixture root', '-addext',
+              'basicConstraints=critical,CA:TRUE', '-keyout', str(root_key), '-out', str(root))
+        self.write('/intermediate.ext', 'basicConstraints=critical,CA:TRUE,pathlen:0\nkeyUsage=critical,keyCertSign,cRLSign\n')
+        self.write('/leaf.ext', f'basicConstraints=critical,CA:FALSE\nextendedKeyUsage=serverAuth\nsubjectAltName=DNS:{host}\n')
+        for name, parent, subject in [('intermediate', 'root', 'Fixture intermediate'), ('leaf', 'intermediate', host)]:
+            key = self.root / (name + '.key')
+            csr = self.root / (name + '.csr')
+            m.run('openssl', 'req', '-new', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1',
+                  '-nodes', '-subj', '/CN='+subject, '-keyout', str(key), '-out', str(csr))
+            m.run('openssl', 'x509', '-req', '-in', str(csr), '-CA', str(self.root / (parent + '.pem')),
+                  '-CAkey', str(self.root / (parent + '.key')), '-CAcreateserial', '-days', '1',
+                  '-extfile', str(self.root / (name + '.ext')), '-out', str(self.root / (name + '.pem')))
+        self.write('/etc/ssl/certs/ca-certificates.crt', root.read_text())
+        cert = '/fullchain.pem'
+        self.write(cert, (self.root / 'leaf.pem').read_text() + (self.root / 'intermediate.pem').read_text())
+        self.assertEqual(m.tls_trust_file(cert), str(m.path('/etc/ssl/certs/ca-certificates.crt')))
+        self.verify_with_tlsmux(cert, '/leaf.key', host, old_audit_fails=True)
 
 if __name__=='__main__': unittest.main()
