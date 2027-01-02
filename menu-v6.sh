@@ -278,7 +278,8 @@ hysteria2_menu() {
 }
 
 settings_menu() {
-  local choice domain address mode kind
+  local choice domain address mode kind label current certdir cert key
+  local cf_credentials=/etc/letsencrypt/cloudflare.ini cf_token
   local -a args
   while true; do
     clear
@@ -290,46 +291,109 @@ settings_menu() {
     item 5 'Select primary TLS certificate'
     item 6 'Audit current domains and certificates'
     item 7 'Obfuscation and service options'
-    item 0 'Back'
-    read -r -p ' ► Option: ' choice
+    back_item
+    read_menu_option choice ' ► Option: ' || return 0
     case "$choice" in
-      0|00) return ;;
-      1|01|5|05) kind=primary ;;
-      2|02) kind=slow ;;
-      3|03) kind=slip ;;
-      4|04) kind=master ;;
-      6|06)
+      0) return ;;
+      1) kind=primary; label='primary domain' ;;
+      2) kind=slow; label='DNSTT / VayDNS nameserver' ;;
+      3) kind=slip; label='Slipstream nameserver' ;;
+      4) kind=master; label='MasterDNS nameserver' ;;
+      5) kind=certificate; label='primary domain' ;;
+      6)
         printf 'Primary: %s\n' "$(primary_domain)"
         python3 "$script_dir/domain-manage.py" audit || true
         pause; continue ;;
-      7|07) bash "$script_dir/service-options-v6.sh"; pause; continue ;;
-      *) continue ;;
+      7) bash "$script_dir/service-options-v6.sh"; pause; continue ;;
+      *) echo 'Invalid option.'; continue ;;
     esac
-    if [[ "$choice" == 5 || "$choice" == 05 ]]; then domain="$(primary_domain)";
-    else read -r -p 'New hostname: ' domain; fi
-    read -r -p 'Public VPS IPv4: ' address
-    mode=existing
-    if [[ "$kind" == primary ]]; then
-      read -r -p 'Certificate (existing / cloudflare / self-signed): ' mode
-      mode="${mode:-existing}"
+    case "$kind" in
+      primary|certificate) current="$(primary_domain)" ;;
+      slow)
+        current="$(jq -r '.slowDomain // empty' "$state_dir/dns-dispatch-state.json" 2>/dev/null)"
+        if [[ -z "$current" ]]; then
+          current="$( (unset V6_SLOWDNS_NS; load_service_options; printf '%s' "${V6_SLOWDNS_NS:-}") )"
+        fi ;;
+      slip) current="$(jq -r '.slipDomain // empty' "$state_dir/dns-dispatch-state.json" 2>/dev/null)" ;;
+      master) current="$(jq -r '.domain // empty' "$state_dir/masterdns.json" 2>/dev/null)" ;;
+    esac
+    if [[ -z "$current" || "$current" == null ]]; then
+      printf '%s is not configured.\n' "$label"; pause; continue
+    fi
+    printf 'Current %s: %s\n' "$label" "$current"
+    if [[ "$kind" == certificate ]]; then
+      domain="$current"
+      args=(apply)
+    else
+      read -r -p "New $label (blank to cancel): " domain || return 0
+      [[ -n "$domain" ]] || continue
+      domain="${domain,,}"
+      domain="${domain%.}"
+      if [[ ! "$domain" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ || "$domain" != *.* || "$domain" == *..* ]]; then
+        echo 'Invalid DNS hostname.'; pause; continue
+      fi
+      address="$(PATH="$PATH:/usr/sbin:/sbin" detected_vps_ipv4 2>/dev/null)" || address=''
+      if [[ -n "$address" ]] && python3 -c 'import ipaddress,sys; sys.exit(not ipaddress.IPv4Address(sys.argv[1]).is_global)' "$address"; then
+        printf 'Detected VPS IPv4: %s\n' "$address"
+      else
+        printf 'Could not detect a public VPS IPv4 (local address: %s).\n' "${address:-unavailable}"
+        read -r -p 'Public VPS IPv4 (blank to cancel): ' address || return 0
+        [[ -n "$address" ]] || continue
+      fi
+      args=(apply "--$kind" "$domain" --ip "$address")
+    fi
+    cf_token=''
+    if [[ "$kind" == primary || "$kind" == certificate ]]; then
+      while true; do
+        echo
+        item 1 'Use existing TLS certificate'
+        item 2 'Cloudflare DNS-01 (Recommended)'
+        item 3 'Generate self-signed certificate'
+        item 0 'Cancel'
+        read_menu_option mode ' ► Select certificate method: ' || return 0
+        case "$mode" in
+          0) continue 2 ;;
+          1)
+            certdir="/etc/letsencrypt/live/$domain"
+            if [[ ! -s "$certdir/fullchain.pem" || ! -s "$certdir/privkey.pem" ]]; then
+              certdir="$state_dir/self-signed/$domain"
+            fi
+            cert="$certdir/fullchain.pem"; key="$certdir/privkey.pem"
+            if [[ ( ! -s "$cert" || ! -s "$key" ) && "$domain" == "$current" ]]; then
+              cert="$( (load_runtime; printf '%s' "$V6_CERT_FILE") )"
+              key="$( (load_runtime; printf '%s' "$V6_KEY_FILE") )"
+            fi
+            if [[ ! -s "$cert" || ! -s "$key" ]]; then
+              echo 'No existing certificate and key found for this hostname. Choose another method.'; continue
+            fi
+            args+=(--cert "$cert" --key "$key"); break ;;
+          2)
+            if [[ ! -s "$cf_credentials" ]]; then
+              read -r -s -p 'Cloudflare DNS API token (blank to cancel): ' cf_token || return 0
+              echo
+              [[ -n "$cf_token" ]] || continue
+              if [[ ! "$cf_token" =~ ^[A-Za-z0-9._-]{12,128}$ ]]; then
+                echo 'Invalid Cloudflare API token.'; cf_token=''; continue
+              fi
+            fi
+            args+=(--cloudflare-credentials "$cf_credentials"); break ;;
+          3) args+=(--self-signed); break ;;
+          *) echo 'Invalid certificate option.' ;;
+        esac
+      done
     fi
     echo 'Affected services may briefly restart. Existing accounts are preserved.'
-    read -r -p 'Apply migration? [y/N]: ' choice
+    read -r -p 'Apply migration? [y/N]: ' choice || return 0
     if [[ "$choice" =~ ^[Yy]$ ]]; then
-      args=(apply "--$kind" "$domain" --ip "$address")
-      if [[ "$kind" == primary ]]; then
-        case "$mode" in
-          existing)
-            local certdir="/etc/letsencrypt/live/$domain"
-            [[ -s "$certdir/fullchain.pem" ]] || certdir="$state_dir/self-signed/$domain"
-            args+=(--cert "$certdir/fullchain.pem" --key "$certdir/privkey.pem") ;;
-          cloudflare) args+=(--cloudflare-credentials /etc/letsencrypt/cloudflare.ini) ;;
-          self-signed) args+=(--self-signed) ;;
-          *) echo 'Unknown certificate option'; pause; continue ;;
-        esac
+      if [[ -n "$cf_token" ]]; then
+        if ! (umask 077; directory="$(dirname "$cf_credentials")"; [[ -d "$directory" ]] || install -d -m 700 "$directory" || exit 1; set -o noclobber; printf 'dns_cloudflare_api_token = %s\n' "$cf_token" > "$cf_credentials"); then
+          unset cf_token; echo 'Cannot save Cloudflare credentials. Existing credentials were preserved.'; pause; continue
+        fi
       fi
+      unset cf_token
       python3 "$script_dir/domain-manage.py" "${args[@]}" || true
     fi
+    unset cf_token
     pause
   done
 }
