@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$PATH"
-case "$(uname -m)" in x86_64|amd64) ;; *) echo 'The default DNSTT installer requires Linux amd64.' >&2; exit 1;; esac
+case "$(uname -m)" in x86_64|amd64|aarch64|arm64) ;; *) echo 'The default DNSTT installer requires Linux amd64 or arm64.' >&2; exit 1;; esac
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 if [[ -s /etc/frimps-v6/dns-dispatch-state.json ]]; then
   echo 'SlowDNS uses the managed DNS dispatcher; auditing without replacing its listener or identity.'

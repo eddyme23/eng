@@ -13,6 +13,14 @@ spec=importlib.util.spec_from_file_location('fastdns',ROOT/'fastdns-manage.py')
 m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
 
 class FastDns(unittest.TestCase):
+    def test_arm64_release_pin(self):
+        with patch('platform.machine', return_value='aarch64'):
+            arm = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(arm)
+        self.assertEqual(arm.ARCH, 'arm64')
+        self.assertTrue(arm.URL.endswith('fastdns-server-linux-arm64'))
+        self.assertEqual(arm.SHA, 'b8f4dd9f2a3d4ad3a894e78e178313d795087c8c1c3ea5a7d846bd3aee5aabd7')
+
     def test_ports(self):
         self.assertEqual(m.endpoint('192.0.2.1:5454'),('192.0.2.1',5454))
         for port in [53,1194,4000,5667,6000,50001]:

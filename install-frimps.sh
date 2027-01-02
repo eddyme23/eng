@@ -29,6 +29,12 @@ ask() {
 }
 
 [[ $EUID -eq 0 ]] || die 'run as root'
+# The full stack still includes upstream amd64-only SocksIP/HCR engines.
+case "$(uname -m)" in
+  x86_64|amd64) ;;
+  aarch64|arm64) die 'Full ARM64 installation is not yet supported; DNSTT and FastDNS have standalone ARM64 support, but the complete protocol stack requires amd64' ;;
+  *) die 'Full installation requires Linux amd64' ;;
+esac
 
 [[ -r /etc/os-release ]] || die 'cannot identify the operating system'
 # shellcheck disable=SC1091

@@ -14,6 +14,10 @@ Run as root on Debian 13. Enter a Cloudflare DNS API token to request a Let's En
 | Ubuntu 24.04 LTS | Supported |
 | Ubuntu 22.04 LTS | Supported |
 
+## Server architecture
+
+The full installer supports AMD64 (x86-64). Standalone DNSTT and FastDNS now also select verified ARM64 binaries on ARM64 Linux. A complete ARM64 installation still requires compatible versions of the remaining engines, including SocksIP, HCR, UDP Custom/BadVPN and the bundled DNS dispatcher transports.
+
 ## Installation
 
 ```bash

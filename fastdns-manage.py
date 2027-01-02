@@ -22,9 +22,12 @@ BINARY=Path('/usr/local/libexec/frimps-fastdns')
 BASE=Path('/etc/frimps-v6')
 STATE=BASE/'fastdns.json'
 BACKUPS=Path('/var/backups/frimps-v6/fastdns')
-SHA='28249654916d89c04b27ceee9e010b922e66d43af55a800915ca1196d91522d4'
+ARCH={'x86_64':'amd64','amd64':'amd64','aarch64':'arm64','arm64':'arm64'}.get(platform.machine().lower())
+ASSETS={'amd64':'28249654916d89c04b27ceee9e010b922e66d43af55a800915ca1196d91522d4',
+        'arm64':'b8f4dd9f2a3d4ad3a894e78e178313d795087c8c1c3ea5a7d846bd3aee5aabd7'}
+SHA=ASSETS.get(ARCH)
 COMMIT='e58a32d78771e740b5d7b928ffd77425b7df5587'
-URL='https://raw.githubusercontent.com/RosarioNetVPN/FastDNS-HexCustom/'+COMMIT+'/fastdns-server-linux-amd64'
+URL='https://raw.githubusercontent.com/RosarioNetVPN/FastDNS-HexCustom/'+COMMIT+'/fastdns-server-linux-'+str(ARCH)
 TEST_UNIT='eng-fastdns-test.service'
 TEST_DESCRIPTION='ENG isolated FastDNS test (temporary, no boot persistence)'
 MARKER='# ENG-FASTDNS-v1\n'
@@ -246,7 +249,7 @@ def main():
     i=sub.add_parser('install');i.add_argument('--listen');i.add_argument('--binary');i.add_argument('--adopt-test',action='store_true')
     for name in ('audit','uninstall','details'):sub.add_parser(name)
     args=p.parse_args()
-    if sys.platform!='linux' or os.geteuid()!=0 or platform.machine().lower() not in ('amd64','x86_64'):raise ValueError('Requires root on Linux amd64')
+    if sys.platform!='linux' or os.geteuid()!=0 or ARCH not in ASSETS:raise ValueError('Requires root on Linux amd64 or arm64')
     os.umask(0o077)
     import fcntl
     with open('/run/lock/frimps-fastdns.lock','w') as lock:
